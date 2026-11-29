@@ -119,14 +119,25 @@ docker compose exec api node dist/cli.js invite-owner إيميلك@gmail.com htt
 docker compose exec api node dist/cli.js reset-link إيميلك@gmail.com https://الدومين
 ```
 
-## تحديث الموقع بعد تعديل الكود
-لو غيّرت في `index.html` أو `admin.html` أو الصور اللي في `img/` أو الباك إند، ارفع الملفات تاني (خطوة 4) وبعدين:
+## تحديث الموقع بعد تعديل الكود (تلقائي)
+السيرفر بيبص على GitHub كل دقيقتين: أي تعديل يترفع على `main` بينزل ويتبني ويشتغل لوحده.
+لو البناء فشل، النسخة القديمة بتفضل شغالة.
+
+**تشغيله (مرة واحدة على السيرفر):**
 ```bash
-cd /opt/carrot && docker compose up -d --build
+cd /opt/carrot && git pull && bash deploy/install-auto-update.sh
+```
+- تشوف آخر تحديثات عمل إيه: `journalctl -u carrot-update -n 50`
+- تحدّث حالاً من غير ما تستنى: `systemctl start carrot-update`
+- توقف التحديث التلقائي: `systemctl disable --now carrot-update.timer`
+
+**بإيدك (لو التلقائي مقفول):**
+```bash
+cd /opt/carrot && git pull && docker compose up -d --build
 ```
 المحتوى والصور اللي اترفعت من الداشبورد والحجوزات مش بيتأثروا.
 
-(تعديلات الكلام والأسعار والصور من الداشبورد مش محتاجة الخطوة دي خالص.)
+(تعديلات الكلام والأسعار والصور من الداشبورد مش محتاجة أي حاجة من دي خالص.)
 
 ## النسخ الاحتياطية
 - قاعدة البيانات: نسخة كل يوم في `/opt/carrot/backups`، وآخر 14 يوم بيفضلوا. نزّل واحدة على اللابتوب كل فترة:
