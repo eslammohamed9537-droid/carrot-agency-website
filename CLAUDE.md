@@ -95,11 +95,16 @@ A floating WhatsApp button shows after the hero and hides over the contact secti
 After editing `config.js`, hard-reload: browsers cache it. The server sends `/config.js` and `/content.js` with no-cache.
 Opening `index.html` as a file in the Claude browser pane shows no images. From another folder, run `python3 -m http.server 8123 --directory "<this folder>"` and open http://localhost:8123/ (and /admin.html).
 
+## Live site
+- **https://carrotagency.tech** (dashboard at /admin.html), live since 2026-11-29. Hostinger VPS KVM 2, Ubuntu, IP 179.67.212.21; the domain's DNS (Hostinger) points `@` and `www` at it. The owner account (role owner) was made with the console invite.
+- On the server the project is a `git clone` of the public GitHub repo in `/opt/carrot`, run with `docker compose` (`.env` there holds DOMAIN, DB_PASSWORD, SESSION_SECRET; never print it). Code updates: push to GitHub (owner's go-ahead), then on the server `cd /opt/carrot && git pull && docker compose up -d --build`. Content changes need none of this: they are made in the live dashboard.
+- The laptop run (`npm run local`) has its own separate database; content saved there is not on the live site.
+
 ## Still missing (waiting on the owner)
 - A showreel video for the hero, reels and podcast clips for the portfolio, and client review videos.
 - Sharper original photos for locations 4, 7, 10, 11, 12 and the reception. These are currently cropped from the low-resolution PDF pages (`l4-p.jpg` and so on).
 - An exact Google Maps share link for the studio.
-- A VPS and a domain (the owner chose a VPS with Docker; steps in docs/backend-setup.md). Ask the owner before publishing anywhere.
+
 
 ## Image naming
 - `lN-p.jpg`: podcast (horizontal) shot of location N.
