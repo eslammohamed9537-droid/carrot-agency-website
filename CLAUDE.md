@@ -18,6 +18,10 @@ Static site, no build step and no dependencies:
 
 `content.js` is loaded with a `<script>` tag (not fetch) so the site also works when `index.html` is opened straight from the folder. The tag is written by `document.write` with `?v=<time>` in both index.html and admin.html, so browsers never show a cached copy after a save.
 
+## Git
+- This folder is a git repository (branch `main`, commits as Eslam Mohamed, set for this repo only). `.gitignore` keeps out `.env`, `server/.local/` (local database and session secret), `node_modules`, `dist`, uploads, `backups/`, and the old-copy folders `backup/` and `upload/` (git history replaces them).
+- The GitHub repository is private. Push only when the owner asks.
+
 ## The dashboard (`admin.html`)
 - Two modes, picked by `config.js`. **Local mode** (below) runs on the owner's laptop. Saving and uploads use the File System Access API, so it needs **Chrome or Edge**. The owner connects the site folder once; the handle is remembered in IndexedDB.
 - Other browsers can still edit and use "تنزيل content.js" to download the file and replace it by hand.
