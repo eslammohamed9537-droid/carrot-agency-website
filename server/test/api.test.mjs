@@ -1,0 +1,201 @@
+// End-to-end test of the API against a running server and an EMPTY database.
+//   API=http://localhost:3100 DATABASE_URL=... node --test test/
+// It uses the console tool to make the first owner, then walks through the team,
+// permissions, content, versions, bookings, live updates and media.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const API = process.env.API || 'http://localhost:3100';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* a tiny client that keeps its own login cookie */
+function client() {
+  let cookie = '';
+  const call = async (method, p, body, extra = {}) => {
+    const headers = { ...(cookie ? { cookie } : {}), ...(extra.headers || {}) };
+    let payload = body;
+    if (body !== undefined && !(body instanceof FormData)) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
+    const r = await fetch(API + p, { method, headers, body: payload });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const text = await r.text(); let data = text; try { data = JSON.parse(text); } catch {}
+    return { status: r.status, data };
+  };
+  return { call, get cookie() { return cookie; }, set cookie(v) { cookie = v; } };
+}
+const tokenOf = link => new URL(link).searchParams.get('invite') || new URL(link).searchParams.get('reset');
+const base = { site: { brand: 'C', title: { ar: 'عنوان', en: 'Title' } }, theme: { carrot: '#f00' }, order: ['services', 'faq'], sections: { services: { visible: true, title: { ar: 'S' } }, faq: { visible: true, title: { ar: 'F' } } } };
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const owner = client(), writer = client(), desk = client(), anon = client();
+let writerId, deskId;
+
+test('first owner comes from the console invite', async () => {
+  const out = execFileSync('node', ['dist/cli.js', 'invite-owner', 'Owner@Test.local', API], { cwd: root, env: process.env }).toString();
+  const link = out.match(/https?:\/\/\S+/)[0];
+  assert.match(link, /admin\.html\?invite=/);
+  const info = await anon.call('GET', '/api/auth/invite/' + tokenOf(link));
+  assert.equal(info.data.email, 'owner@test.local');
+  assert.equal((await owner.call('POST', '/api/auth/join', { token: tokenOf(link), password: 'short' })).status, 400, 'weak password refused');
+  assert.equal((await owner.call('POST', '/api/auth/join', { token: tokenOf(link), password: 'owner-pass-123' })).status, 200);
+  const me = await owner.call('GET', '/api/auth/me');
+  assert.equal(me.data.role, 'owner');
+  assert.equal((await anon.call('POST', '/api/auth/join', { token: tokenOf(link), password: 'again-pass-123' })).status, 404, 'invite link works once');
+});
+
+test('login: wrong password, unknown email, right password', async () => {
+  const c = client();
+  assert.equal((await c.call('POST', '/api/auth/login', { email: 'owner@test.local', password: 'nope-nope-nope' })).status, 401);
+  assert.equal((await c.call('POST', '/api/auth/login', { email: 'ghost@test.local', password: 'nope-nope-nope' })).status, 401);
+  assert.equal((await c.call('POST', '/api/auth/login', { email: 'OWNER@test.local', password: 'owner-pass-123' })).status, 200);
+  assert.equal((await c.call('GET', '/api/auth/me')).status, 200);
+  await c.call('POST', '/api/auth/logout'); c.cookie = '';
+  assert.equal((await c.call('GET', '/api/auth/me')).status, 401);
+  const forged = client(); forged.cookie = 'carrot_session=' + Buffer.from('{"uid":"x","v":0,"exp":9999999999999}').toString('base64url') + '.fake';
+  assert.equal((await forged.call('GET', '/api/team')).status, 401, 'forged cookie refused');
+});
+
+test('signed-out visitors get nothing private', async () => {
+  for (const p of ['/api/content', '/api/team', '/api/bookings', '/api/versions', '/api/media'])
+    assert.equal((await anon.call('GET', p)).status, 401, p);
+});
+
+test('only the owner can publish the first time', async () => {
+  assert.equal((await owner.call('PUT', '/api/content', { content: { nope: 1 } })).status, 400, 'bad shape refused');
+  const r = await owner.call('PUT', '/api/content', { content: base });
+  assert.equal(r.status, 200);
+  const js = await (await fetch(API + '/content.js')).text();
+  assert.match(js, /^window\.CONTENT = \{"site"/);
+  const html = await (await fetch(API + '/')).text();
+  assert.match(html, /<title>عنوان<\/title>/, 'SEO title comes from the content');
+});
+
+test('owner invites a writer and a bookings desk', async () => {
+  const w = await owner.call('POST', '/api/team/invites', { email: 'writer@test.local', perms: { sections: ['services'], media: true, design: 'yes', evil: true } });
+  const d = await owner.call('POST', '/api/team/invites', { email: 'desk@test.local', perms: { bookings: 'view' } });
+  assert.equal(w.status, 201); assert.equal(d.status, 201);
+  const team = await owner.call('GET', '/api/team');
+  const inv = team.data.invites.find(i => i.email === 'writer@test.local');
+  assert.deepEqual(inv.perms, { sections: ['services'], media: true, bookings: 'none' }, 'unknown or wrong-typed permissions dropped');
+  assert.equal((await writer.call('POST', '/api/auth/join', { token: w.data.token, password: 'writer-pass-1' })).status, 200);
+  assert.equal((await desk.call('POST', '/api/auth/join', { token: d.data.token, password: 'desk-pass-123' })).status, 200);
+  writerId = (await writer.call('GET', '/api/auth/me')).data.id; deskId = (await desk.call('GET', '/api/auth/me')).data.id;
+  assert.equal((await writer.call('GET', '/api/team')).status, 403, 'members cannot see the team');
+  assert.equal((await writer.call('POST', '/api/team/invites', { email: 'evil@test.local', role: 'owner' })).status, 403, 'members cannot invite');
+});
+
+test('writer edits only what they may', async () => {
+  const now = async () => (await writer.call('GET', '/api/content')).data.content;
+  const put = c => writer.call('PUT', '/api/content', { content: c });
+  let c = await now(); c.sections.services.title = { ar: 'S2' };
+  assert.equal((await put(c)).status, 200, 'allowed section');
+  c = await now(); c.sections.faq.title = { ar: 'F2' };
+  assert.deepEqual([(await put(c)).data.message], ['no_perm:section:faq']);
+  c = await now(); c.theme.carrot = '#0f0';
+  assert.equal((await put(c)).data.message, 'no_perm:design');
+  c = await now(); c.site.brand = 'X';
+  assert.equal((await put(c)).data.message, 'no_perm:site');
+  c = await now(); c.order = ['faq', 'services'];
+  assert.equal((await put(c)).data.message, 'no_perm:structure');
+  c = await now(); c.sections.services.visible = false;
+  assert.equal((await put(c)).data.message, 'no_perm:structure', 'hiding is structure');
+  c = await now(); c.sections['block-1'] = { type: 'block' };
+  assert.equal((await put(c)).data.message, 'no_perm:structure', 'adding is structure');
+  c = await now(); c = { ...c, extra: 1 };
+  assert.equal((await put(c)).data.message, 'no_perm:structure', 'new top-level keys are structure');
+  assert.equal((await writer.call('GET', '/api/versions')).status, 403);
+  assert.equal((await desk.call('PUT', '/api/content', { content: await now() })).status, 200, 'saving unchanged content is fine');
+  c = await now(); c.sections.services.title = { ar: 'S3' };
+  assert.equal((await desk.call('PUT', '/api/content', { content: c })).status, 403, 'desk cannot edit content');
+});
+
+test('interface words count as site data; extra code is owner-only', async () => {
+  const now = async c => (await c.call('GET', '/api/content')).data.content;
+  let c = await now(writer); c.ui = { f_name: { ar: 'اسمك', en: '' } };
+  assert.equal((await writer.call('PUT', '/api/content', { content: c })).data.message, 'no_perm:site', 'writer has no site permission');
+  c = await now(owner); c.ui = { f_name: { ar: 'اسمك', en: '' } }; c.site.headCode = '<script>1</script>';
+  assert.equal((await owner.call('PUT', '/api/content', { content: c })).status, 200, 'owner sets words and code');
+  assert.equal((await owner.call('PUT', '/api/content', { content: { ...c, ui: 'bad' } })).status, 400);
+  const m = await owner.call('POST', '/api/team/invites', { email: 'site@test.local', perms: { site: true } });
+  const siteUser = client(); await siteUser.call('POST', '/api/auth/join', { token: m.data.token, password: 'site-pass-123' });
+  c = await now(siteUser); c.ui.f_name.ar = 'الاسم بالكامل';
+  assert.equal((await siteUser.call('PUT', '/api/content', { content: c })).status, 200, 'site permission edits the words');
+  c = await now(siteUser); c.site.bodyCode = '<script>evil()</script>';
+  assert.equal((await siteUser.call('PUT', '/api/content', { content: c })).data.message, 'no_perm:owner_code', 'but not the code');
+});
+
+test('versions keep the previous content', async () => {
+  const list = await owner.call('GET', '/api/versions');
+  assert.ok(list.data.length >= 2);
+  const v = await owner.call('GET', '/api/versions/' + list.data[list.data.length - 1].id);
+  assert.deepEqual(v.data.content.sections.services.title, { ar: 'S' });
+});
+
+test('booking form: validation, honeypot, per-phone limit', async () => {
+  assert.equal((await anon.call('POST', '/api/bookings', { name: 'A', phone: '1' })).status, 400);
+  assert.equal((await anon.call('POST', '/api/bookings', { name: 'Bot', phone: '01000000000', website: 'x' })).status, 201);
+  for (let i = 0; i < 3; i++) assert.equal((await anon.call('POST', '/api/bookings', { name: 'Mona', phone: '01011112222', service: 'Reels', preferred_date: '2026-12-01', extra: i ? undefined : { 'عدد الأشخاص': '3', ['x'.repeat(300)]: 'y'.repeat(3000), bad: { nested: 1 } } })).status, 201);
+  assert.equal((await anon.call('POST', '/api/bookings', { name: 'Mona', phone: '01011112222' })).status, 429, '4th from the same phone in an hour');
+});
+
+test('bookings: view, manage, delete, live stream', async () => {
+  const list = await desk.call('GET', '/api/bookings');
+  assert.equal(list.data.length, 3, 'honeypot booking was not stored');
+  const withExtra = list.data.find(b => b.extra);
+  assert.equal(withExtra.extra['عدد الأشخاص'], '3', 'extra answers kept');
+  assert.ok(Object.keys(withExtra.extra).every(k => k.length <= 100) && Object.values(withExtra.extra).every(v => typeof v === 'string' && v.length <= 1000), 'extra answers trimmed, objects dropped');
+  assert.equal((await writer.call('GET', '/api/bookings')).status, 403);
+  assert.equal((await desk.call('PATCH', '/api/bookings/' + list.data[0].id, { status: 'done' })).status, 403, 'view cannot change');
+
+  /* open the live stream as the desk, then change a booking as the owner */
+  const ctl = new AbortController();
+  const r = await fetch(API + '/api/bookings/stream', { headers: { cookie: desk.cookie }, signal: ctl.signal });
+  assert.equal(r.status, 200);
+  const reader = r.body.getReader(); let got = '';
+  const upd = await owner.call('PATCH', '/api/bookings/' + list.data[0].id, { status: 'confirmed', notes: 'call at 5' });
+  assert.equal(upd.data.handled_by_email, 'owner@test.local');
+  while (!/confirmed/.test(got)) got += new TextDecoder().decode((await reader.read()).value);
+  ctl.abort();
+  assert.match(got, /"type":"update"/);
+
+  assert.equal((await owner.call('PATCH', '/api/team/admins/' + deskId, { perms: { bookings: 'manage', bookings_delete: true } })).status, 200);
+  assert.equal((await desk.call('PATCH', '/api/bookings/' + list.data[1].id, { status: 'bogus' })).status, 400);
+  assert.equal((await desk.call('DELETE', '/api/bookings/' + list.data[1].id)).status, 204, 'desk deletes after the upgrade');
+});
+
+test('media: upload, list, refuse wrong types, delete', async () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const form = () => { const f = new FormData(); f.append('file', new Blob([png], { type: 'image/png' }), 'My Photo!.png'); return f; };
+  assert.equal((await desk.call('POST', '/api/media?kind=img', form())).status, 403, 'no media permission');
+  const up = await writer.call('POST', '/api/media?kind=img', form());
+  assert.equal(up.status, 201); assert.match(up.data.url, /^media\/img\/[a-z0-9]+-my-photo\.png$/);
+  assert.equal((await fetch(API + '/' + up.data.url)).status, 200, 'served publicly');
+  const bad = new FormData(); bad.append('file', new Blob(['<script>'], { type: 'text/html' }), 'x.html');
+  assert.equal((await writer.call('POST', '/api/media?kind=img', bad)).status, 400);
+  assert.ok((await writer.call('GET', '/api/media')).data.some(f => f.url === up.data.url));
+  assert.equal((await writer.call('DELETE', '/api/media?path=' + encodeURIComponent('../../etc/passwd'))).status, 400);
+  assert.equal((await writer.call('DELETE', '/api/media?path=' + encodeURIComponent(up.data.path))).status, 204);
+});
+
+test('team: last owner kept, removal ends sessions, reset links, password change', async () => {
+  const meId = (await owner.call('GET', '/api/auth/me')).data.id;
+  assert.equal((await owner.call('PATCH', '/api/team/admins/' + meId, { role: 'member' })).data.message, 'last_owner');
+  assert.equal((await owner.call('DELETE', '/api/team/admins/' + meId)).data.message, 'last_owner');
+
+  const reset = await owner.call('POST', '/api/team/admins/' + writerId + '/reset');
+  const fresh = client();
+  assert.equal((await fresh.call('POST', '/api/auth/reset', { token: reset.data.token, password: 'writer-new-pass' })).status, 200);
+  assert.equal((await writer.call('GET', '/api/auth/me')).status, 401, 'old session ends after a reset');
+  assert.equal((await fresh.call('GET', '/api/auth/me')).status, 200);
+
+  assert.equal((await owner.call('DELETE', '/api/team/admins/' + writerId)).status, 204);
+  assert.equal((await fresh.call('GET', '/api/content')).status, 401, 'removed member is out at once');
+  const again = client();
+  assert.equal((await again.call('POST', '/api/auth/login', { email: 'writer@test.local', password: 'writer-new-pass' })).data.message, 'not_admin');
+
+  assert.equal((await desk.call('POST', '/api/auth/password', { current: 'wrong-wrong', next: 'desk-pass-456' })).status, 400);
+  assert.equal((await desk.call('POST', '/api/auth/password', { current: 'desk-pass-123', next: 'desk-pass-456' })).status, 200);
+  assert.equal((await desk.call('GET', '/api/auth/me')).status, 200, 'still signed in on this device');
+});

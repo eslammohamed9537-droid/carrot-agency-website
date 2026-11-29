@@ -1,0 +1,10 @@
+.git
+.env
+backup
+backups
+docs
+upload
+server/node_modules
+server/dist
+server/media
+**/.DS_Store

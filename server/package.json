@@ -1,0 +1,36 @@
+{
+  "name": "carrot-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NestJS backend for the Carrot Agency site: content, team permissions, bookings, media.",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:prod": "prisma migrate deploy && node dist/main.js",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "cli": "node dist/cli.js",
+    "test": "node --test --test-concurrency=1 test/api.test.mjs",
+    "local": "node scripts/local.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.6",
+    "@nestjs/core": "11.1.6",
+    "@nestjs/platform-express": "11.1.6",
+    "@nestjs/throttler": "6.4.0",
+    "@prisma/client": "6.19.3",
+    "cookie-parser": "1.4.7",
+    "multer": "2.0.2",
+    "prisma": "6.19.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
+    "@electric-sql/pglite-socket": "^0.0.22",
+    "@types/cookie-parser": "1.4.9",
+    "@types/express": "5.0.3",
+    "@types/multer": "2.0.0",
+    "@types/node": "22.18.0",
+    "typescript": "5.9.2"
+  }
+}

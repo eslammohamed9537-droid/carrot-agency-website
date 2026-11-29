@@ -1,0 +1,48 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import * as path from 'node:path';
+import { AppModule } from './app.module';
+import { CONFIG } from './common/config';
+
+async function main() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.set('trust proxy', 1); /* behind Caddy: the visitor's real IP is used for rate limits */
+  app.useBodyParser('json', { limit: '4mb' });
+  app.use(cookieParser());
+  app.disable('x-powered-by');
+
+  /* same security headers as the _headers file used for static hosts */
+  app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'X-Frame-Options': 'SAMEORIGIN',
+    });
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  /* the site's own files. Only these are public: not server/, backup/, docs/ or notes */
+  const site = (p: string) => path.join(CONFIG.siteDir, p);
+  const files = { maxAge: '7d' };
+  app.use('/img', express.static(site('img'), files));
+  app.use('/video', express.static(site('video'), files));
+  app.use('/media', express.static(CONFIG.mediaDir, { maxAge: '365d', immutable: true }));
+  for (const f of ['admin.html', 'admin-cloud.js']) {
+    app.use('/' + f, (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).sendFile(site(f));
+    });
+  }
+  app.use('/robots.txt', (_req: express.Request, res: express.Response) => res.sendFile(site('robots.txt')));
+  app.use('/ui.js', (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site('ui.js')));
+
+  app.enableShutdownHooks();
+  await app.listen(CONFIG.port, '0.0.0.0');
+  console.log(`Carrot API on :${CONFIG.port} · site ${CONFIG.siteDir} · media ${CONFIG.mediaDir}`);
+}
+main();

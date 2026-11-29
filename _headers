@@ -1,0 +1,16 @@
+# Security headers for Netlify and Cloudflare Pages (other hosts ignore this file).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: SAMEORIGIN
+
+/admin.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/content.js
+  Cache-Control: no-cache
+
+/config.js
+  Cache-Control: no-cache

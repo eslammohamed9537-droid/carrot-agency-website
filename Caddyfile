@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate by itself (Let's Encrypt).
+# DOMAIN comes from .env. The domain's DNS must point at this server first.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:3000
+}
+
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

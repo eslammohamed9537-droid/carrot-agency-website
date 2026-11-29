@@ -1,0 +1,92 @@
+// Carrot Agency backend data. Same model as the old Supabase version:
+// owners and members with per-area permissions, one content row, versions, bookings.
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  /// bumped on password change or removal so old sessions stop working
+  tokenVersion Int      @default(0) @map("token_version")
+  resetHash    String?  @unique @map("reset_hash")
+  resetExpires DateTime? @map("reset_expires")
+  createdAt    DateTime @default(now()) @map("created_at")
+  admin        Admin?
+
+  @@map("users")
+}
+
+model Admin {
+  userId    String   @id @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "owner" or "member"
+  role      String   @default("member")
+  /// { design, site, structure, media, versions: bool, sections: ["*"] | ids, bookings: none|view|manage, bookings_delete: bool }
+  perms     Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("admins")
+}
+
+model Invite {
+  email     String   @id
+  role      String   @default("member")
+  perms     Json     @default("{}")
+  /// sha256 of the token in the invite link; the token itself is never stored
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  invitedBy String?  @map("invited_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("invites")
+}
+
+model SiteContent {
+  id             Int      @id @default(1)
+  content        Json
+  updatedAt      DateTime @default(now()) @map("updated_at")
+  updatedByEmail String?  @map("updated_by_email")
+
+  @@map("site_content")
+}
+
+model ContentVersion {
+  id           Int      @id @default(autoincrement())
+  content      Json
+  savedAt      DateTime @map("saved_at")
+  savedByEmail String?  @map("saved_by_email")
+
+  @@map("content_versions")
+}
+
+model Booking {
+  id             Int      @id @default(autoincrement())
+  createdAt      DateTime @default(now()) @map("created_at")
+  name           String
+  phone          String
+  service        String?
+  location       String?
+  preferredDate  String?  @map("preferred_date")
+  preferredTime  String?  @map("preferred_time")
+  message        String?
+  /// answers to the owner's extra questions: { question: answer }
+  extra          Json?
+  lang           String?
+  status         String   @default("new")
+  notes          String?
+  handledByEmail String?  @map("handled_by_email")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([phone, createdAt])
+  @@index([createdAt])
+  @@map("bookings")
+}
