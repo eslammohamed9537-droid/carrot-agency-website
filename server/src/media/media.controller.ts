@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Delete, Get, HttpCode, NotFoundException, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import * as fs from 'node:fs';
@@ -53,6 +53,25 @@ export class MediaController {
   upload(@Query('kind') kind: string, @UploadedFile() file?: Express.Multer.File) {
     if (!file || !kindOf(kind)) throw new BadRequestException('no_file');
     return { path: `${kind}/${file.filename}`, url: `media/${kind}/${file.filename}` };
+  }
+
+  /* short video links (vm.tiktok.com/..., fb.watch/..., facebook.com/share/...) -> the full link the page can embed.
+     Only these hosts are followed, at every hop, so this cannot be pointed at anything else. */
+  @Post('resolve') @HttpCode(200) @Admin()
+  async resolve(@Body() b: any) {
+    const ok = /^(vm|vt|www|m)\.tiktok\.com$|^tiktok\.com$|^fb\.watch$|^(www|m|web)\.facebook\.com$|^facebook\.com$|^dai\.ly$|^youtu\.be$/;
+    let url: URL;
+    try { url = new URL(String(b?.url || '')); } catch { throw new BadRequestException('bad_url'); }
+    for (let hop = 0; hop < 6; hop++) {
+      if (url.protocol !== 'https:' || !ok.test(url.hostname)) break;
+      const r = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', Accept: 'text/html' } }).catch(() => null);
+      const next = r && r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+      if (!next) break;
+      url = new URL(next, url);
+    }
+    url.searchParams.delete('_rdr'); url.searchParams.delete('rdid'); url.searchParams.delete('share_url');
+    return { url: url.toString() };
   }
 
   @Delete() @HttpCode(204) @Admin('media')

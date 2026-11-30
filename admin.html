@@ -283,6 +283,7 @@ details.group>summary small{color:var(--muted);font:400 12px var(--body)}
 <input type="file" id="importIn" accept=".js,.json" hidden>
 
 <script src="ui.js"></script>
+<script src="video.js"></script>
 <script src="config.js"></script>
 <!-- content.js with a fresh address each time, so the browser never shows an old copy after a save -->
 <script>document.write('<script src="content.js?v='+Date.now()+'"><\/script>')</script>
@@ -361,7 +362,7 @@ const PRESETS={
  ember:{n:'أحمر نار',carrot:'#ff5a36',ember:'#d7261e',leaf:'#ffb703',night:'#100907',ink:'#fff4ee',card:'#231511'}
 };
 const ICON_OPTS=[['mic','مايك'],['camera','كاميرا'],['megaphone','ميكروفون إعلان'],['light','لمبة'],['edit','قلم'],['star','نجمة'],['board','شاشة'],['users','ناس']];
-const workItem=[{k:'video',t:'video',l:'الفيديو',s:'لينك يوتيوب أو إنستجرام أو تيك توك، أو ملف. بيشتغل جوه الصفحة'},{k:'img',t:'img',l:'صورة الغلاف',s:'لو الفيديو يوتيوب وسبتها فاضية، بتتاخد صورة الفيديو لوحدها'},{k:'link',t:'url',l:'لينك يفتح في تاب جديد',s:'اختياري: بدل ما الفيديو يشتغل جوه الصفحة'},{k:'title',t:'text',l:'العنوان'},{k:'by',t:'text',l:'العميل',s:'مثلاً اسم البراند'},{k:'tag',t:'text',l:'التاج',s:'الكلمة الصغيرة فوق الكارت'}];
+const workItem=[{k:'video',t:'video',l:'الفيديو',s:'أي لينك فيديو (يوتيوب، درايف، فيسبوك، إنستجرام، تيك توك...) أو ملف. بيشتغل جوه الصفحة'},{k:'img',t:'img',l:'صورة الغلاف',s:'لو الفيديو يوتيوب وسبتها فاضية، بتتاخد صورة الفيديو لوحدها'},{k:'link',t:'url',l:'لينك يفتح في تاب جديد',s:'اختياري: بدل ما الفيديو يشتغل جوه الصفحة'},{k:'title',t:'text',l:'العنوان'},{k:'by',t:'text',l:'العميل',s:'مثلاً اسم البراند'},{k:'tag',t:'text',l:'التاج',s:'الكلمة الصغيرة فوق الكارت'}];
 const newWork=()=>({img:'',video:'',link:'',tag:T('ريل','Reel'),title:T('',''),by:T('','')});
 
 /* "كلمات الواجهة": one bilingual field per word in ui.js; the default shows faded inside it */
@@ -459,7 +460,7 @@ const SCHEMA={
   {k:'boxSize',t:'range',l:'حجم المربعات اللي على الصورة',s:'مربع العنوان ومربع اسم اللقطة',min:50,max:100,unit:'%',def:70},
   {k:'darkness',t:'range',l:'تغميق الصورة',min:0,max:160,unit:'%'},
   {k:'nowShowing',t:'text',l:'الكلمة فوق اسم اللقطة'},
-  {k:'shots',t:'list',l:'اللقطات',title:i=>L(i.cap)||'لقطة',thumb:i=>i.img||vThumb(i.video),of:[{k:'img',t:'img',l:'الصورة',s:'ولو فيه فيديو، دي بتظهر لحد ما يحمّل. مع يوتيوب ممكن تسيبها فاضية'},{k:'video',t:'video',l:'فيديو',s:'اختياري: لينك يوتيوب أو ملف. بيشتغل من غير صوت لحد آخره وبعدين اللقطة اللي بعدها'},{k:'cap',t:'text',l:'اسم اللقطة'}],make:()=>({img:'',video:'',cap:T('','')})}
+  {k:'shots',t:'list',l:'اللقطات',title:i=>L(i.cap)||'لقطة',thumb:i=>i.img||vThumb(i.video),of:[{k:'img',t:'img',l:'الصورة',s:'ولو فيه فيديو، دي بتظهر لحد ما يحمّل. مع يوتيوب ممكن تسيبها فاضية'},{k:'video',t:'video',l:'فيديو',s:'اختياري: يوتيوب أو ملف mp4 بيشتغلوا في الخلفية من غير صوت. أي لينك تاني (درايف، فيسبوك...) بتفضل الصورة مكانه، فاستخدمهم في البورتفوليو والآراء'},{k:'cap',t:'text',l:'اسم اللقطة'}],make:()=>({img:'',video:'',cap:T('','')})}
  ],
  services:[
   {k:'eyebrow',t:'text',l:'الكلمة الخضرا فوق العنوان'},{k:'title',t:'text',l:'العنوان'},
@@ -498,7 +499,7 @@ const SCHEMA={
   {k:'eyebrow',t:'text',l:'الكلمة الخضرا فوق العنوان'},{k:'title',t:'text',l:'العنوان'},{k:'note',t:'text',l:'ملحوظة تحت العنوان',s:'سيبها فاضية لما الفيديوهات الحقيقية توصل'},
   {k:'soon',t:'text',l:'الكلام اللي بيظهر لو الكارت لسه من غير فيديو'},
   {k:'items',t:'list',l:'الآراء',title:i=>L(i.name)||'رأي',thumb:i=>i.poster||vThumb(i.video),of:[
-    {k:'video',t:'video',l:'الفيديو',s:'لينك يوتيوب (الأسهل) أو ملف'},{k:'poster',t:'img',l:'صورة الغلاف',s:'مع يوتيوب ممكن تسيبها فاضية'},{k:'name',t:'text',l:'الاسم'},{k:'work',t:'text',l:'نوع الشغل',s:'مثلاً: بودكاست · لوكيشن 8'},
+    {k:'video',t:'video',l:'الفيديو',s:'أي لينك فيديو (يوتيوب، درايف، فيسبوك...) أو ملف'},{k:'poster',t:'img',l:'صورة الغلاف',s:'مع يوتيوب ممكن تسيبها فاضية'},{k:'name',t:'text',l:'الاسم'},{k:'work',t:'text',l:'نوع الشغل',s:'مثلاً: بودكاست · لوكيشن 8'},
     {k:'quote',t:'area',l:'جملة من رأيه'},{k:'dur',t:'str',l:'مدة الفيديو',s:'مثلاً 0:45',dir:'ltr'},{k:'stars',t:'num',l:'عدد النجوم',min:0,max:5}
   ],make:()=>({poster:'',video:'',name:T(),work:T(),quote:T(),dur:'',stars:5})},
   ...NAV
@@ -557,7 +558,7 @@ const SCHEMA={
   {k:'items',t:'list',l:'الأرقام',title:i=>(i.num||'')+' '+L(i.label),of:[{k:'num',t:'str',l:'الرقم',s:'مثلاً 14 أو +200 أو 5K',dir:'ltr'},{k:'label',t:'text',l:'تحته'},...ICON_FIELDS([['none','من غير'],...ICON_OPTS])],make:()=>({num:'',label:T(),icon:'star',emoji:'',iconImg:''})},...NAV],
  gallery:[...HEAD,{k:'cols',t:'range',l:'عدد الأعمدة',min:2,max:6,unit:''},{k:'ratio',t:'choice',l:'شكل الصور',opts:[['1/1','مربع'],['4/3','عرضي'],['16/9','عرضي واسع'],['3/4','طولي'],['9/16','ريلز']]},
   {k:'items',t:'list',l:'الصور',title:i=>L(i.caption)||(i.img||'').split('/').pop()||'صورة',thumb:i=>i.img,of:[{k:'img',t:'img',l:'الصورة'},{k:'caption',t:'text',l:'كلام على الصورة',s:'اختياري'}],make:()=>({img:'',caption:T()})},...NAV],
- video:[...HEAD,{k:'video',t:'video',l:'الفيديو',s:'حط لينك يوتيوب (الأحسن والأخف) أو اختار ملف'},{k:'url',t:'url',l:'لينك يوتيوب (قديم)',s:'امسحه وحط اللينك في خانة الفيديو فوق',when:o=>!!o.url},{k:'poster',t:'img',l:'صورة قبل التشغيل',s:'اختياري: مع يوتيوب بتتاخد صورة الفيديو لوحدها'},
+ video:[...HEAD,{k:'video',t:'video',l:'الفيديو',s:'أي لينك فيديو (يوتيوب الأحسن والأخف، درايف، فيسبوك، Vimeo...) أو ملف'},{k:'url',t:'url',l:'لينك يوتيوب (قديم)',s:'امسحه وحط اللينك في خانة الفيديو فوق',when:o=>!!o.url},{k:'poster',t:'img',l:'صورة قبل التشغيل',s:'اختياري: مع يوتيوب بتتاخد صورة الفيديو لوحدها'},
   {k:'ratio',t:'choice',l:'شكل الفيديو',opts:[['16/9','عرضي'],['9/16','طولي (ريلز)'],['1/1','مربع']]},{k:'autoplay',t:'bool',l:'يشتغل لوحده من غير صوت',s:'لملف الفيديو بس',when:o=>!vidOf(o.video||o.url).embed},...NAV],
  logos:[...HEAD,{k:'mono',t:'bool',l:'رمادي، ويتلوّن لما تقف عليه'},{k:'height',t:'range',l:'حجم الشعارات',min:24,max:110,unit:'px'},
   {k:'items',t:'list',l:'الشعارات',title:i=>L(i.name)||'شعار',thumb:i=>i.img,of:[{k:'img',t:'img',l:'الشعار',s:'PNG شفاف أحسن'},{k:'name',t:'text',l:'اسم البراند'},{k:'link',t:'url',l:'لينك',s:'اختياري'}],make:()=>({img:'',name:T(),link:''})},...NAV],
@@ -587,17 +588,8 @@ const NEW={
  html:()=>({eyebrow:T(),title:T(),code:T('<p>اكتب الكود هنا</p>','<p>Your code here</p>')}),
  block:()=>({eyebrow:T(),title:T('قسم جديد','New section'),text:T(),img:'',imgSide:'start',button:T(),link:''})
 };
-const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:''};
-function vidOf(v){
- v=String(v||'').trim();if(!v)return{};
- const y=ytId(v);if(y)return{yt:y,embed:1,thumb:'https://i.ytimg.com/vi/'+y+'/hqdefault.jpg',name:'فيديو يوتيوب'};
- if(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/[\w-]+/.test(v))return{embed:1,name:'ريل إنستجرام'};
- if(/tiktok\.com\/.*\/video\/\d+/.test(v))return{embed:1,name:'فيديو تيك توك'};
- if(/vimeo\.com\/(?:video\/)?\d+/.test(v))return{embed:1,name:'فيديو Vimeo'};
- if(/facebook\.com|fb\.watch/.test(v))return{embed:1,name:'فيديو فيسبوك'};
- if(/^https?:\/\//.test(v)&&!/\.(mp4|webm|mov|m4v)(\?|$)/i.test(v)&&!/\/storage\/v1\/object\//.test(v))return{link:1,name:'لينك'};
- return{file:1,name:'ملف فيديو'};
-}
+/* the same video rules as the page (video.js); {} for an empty value */
+const ytId=VIDEO.ytId,vidOf=v=>VIDEO.parse(v)||{};
 const vThumb=v=>vidOf(v).thumb||'';
 const newStyle=()=>({bg:'none',bgColor:'',bgImage:'',overlay:60,pad:'m',width:'normal',align:'start',hideTitle:false});
 const L=o=>o==null?'':typeof o==='string'?o:(o.ar||o.en||'');
@@ -873,7 +865,7 @@ function mediaField(obj,k,kind){
    else if(o.embed||o.link){th.style.backgroundImage='';th.innerHTML='<span>🔗</span>'}
    else{th.style.backgroundImage='';th.innerHTML=thumbHTML(v,kind)}
    kindNote.hidden=!v;kindNote.className='vkind '+(o.link?'warn':'ok');
-   kindNote.textContent=o.link?'⚠ اللينك ده مش من يوتيوب أو إنستجرام أو تيك توك، فهيفتح في تاب جديد بدل ما يشتغل جوه الصفحة':o.embed?'✓ '+o.name+': هيشتغل جوه الصفحة':'✓ '+o.name;return}
+   kindNote.textContent=o.short?'⚠ لينك مختصر: حطه بزرار "حط لينك" عشان يتحوّل للينك الكامل':o.link?'⚠ الموقع ده مش بيسمح يتعرض جوه صفحة تانية، فهيفتح في تاب جديد':o.kind==='drive'?'✓ '+o.name+': لازم الفيديو يكون متشارك "أي حد معاه اللينك"':o.embed?'✓ '+o.name+': هيشتغل جوه الصفحة':'✓ '+o.name;return}
   th.style.backgroundImage=v?`url("${v.replace(/"/g,'%22')}")`:'';th.innerHTML=v?'':'فاضي'};
  const mc=document.createElement('div');mc.className='mc';
  const inp=document.createElement('input');inp.type='text';inp.dir='ltr';inp.value=obj[k]||'';inp.placeholder=kind==='img'?'img/name.jpg':'لينك يوتيوب أو video/name.mp4';
@@ -883,19 +875,27 @@ function mediaField(obj,k,kind){
  const pick=document.createElement('button');pick.type='button';pick.className='b sm';pick.textContent=kind==='img'?'اختار صورة':'اختار فيديو';pick.onclick=()=>gallery(kind,set);
  const up=document.createElement('button');up.type='button';up.className='b sm';up.textContent='رفع من الجهاز';up.onclick=()=>upload(kind,set);up.hidden=!can('media');
  const clr=document.createElement('button');clr.type='button';clr.className='b sm';clr.textContent='شيل';clr.onclick=()=>set('');
- if(kind==='video'){const yt=document.createElement('button');yt.type='button';yt.className='b sm yt';yt.textContent='▶ حط لينك يوتيوب';yt.onclick=()=>linkDialog(obj[k],set);btns.append(yt)}
+ if(kind==='video'){const yt=document.createElement('button');yt.type='button';yt.className='b sm yt';yt.textContent='▶ حط لينك فيديو';yt.onclick=()=>linkDialog(obj[k],set);btns.append(yt)}
  btns.append(pick,up,clr);mc.append(inp,btns);if(kind==='video')mc.append(kindNote);w.append(th,mc);paint();return w;
 }
 /* paste a YouTube (or Instagram / TikTok) link, with a preview before it goes in */
+/* paste any video link, with a preview before it goes in; short links are expanded by the server */
+const DRIVE_TIP='في Google Drive: دوس على الفيديو كليك يمين ← مشاركة ← "أي حد معاه اللينك" (Anyone with the link)، وانسخ اللينك.';
 function linkDialog(val,set){
  const m=modal('لينك الفيديو');const b=document.createElement('div');b.className='body linkbox';
- b.innerHTML='<ol><li>افتح الفيديو على يوتيوب (عادي أو Shorts).</li><li>دوس "مشاركة" Share وبعدين "نسخ الرابط" Copy link.</li><li>الصقه هنا.</li></ol>';
- const inp=document.createElement('input');inp.type='url';inp.dir='ltr';inp.placeholder='https://youtu.be/...';inp.value=/^https?:/.test(val||'')?val:'';
+ b.innerHTML='<p style="margin:0 0 4px">الصق لينك أي فيديو: <b>يوتيوب، Google Drive، فيسبوك، إنستجرام، تيك توك، Vimeo، Dropbox، Streamable، Dailymotion</b>، أو لينك ملف mp4.</p><ol><li>افتح الفيديو، ودوس "مشاركة" Share وبعدين "نسخ الرابط" Copy link.</li><li>الصقه هنا.</li></ol>';
+ const inp=document.createElement('input');inp.type='url';inp.dir='ltr';inp.placeholder='https://...';inp.value=/^https?:/.test(val||'')?val:'';
  const pv=document.createElement('div');pv.className='pv';const note=document.createElement('small');note.className='vkind';
  const ok=document.createElement('button');ok.className='b main';ok.textContent='تمام';
- const draw=()=>{const v=inp.value.trim(),o=vidOf(v);pv.style.backgroundImage=o.thumb?`url("${o.thumb}")`:'';pv.textContent=o.thumb?'':v?(o.embed?o.name+' ✓':'مش لينك فيديو معروف'):'هنا هتظهر صورة الفيديو';
-  note.className='vkind '+(o.link||o.file&&v?'warn':'ok');note.textContent=!v?'':o.embed?'✓ '+o.name+'، هيشتغل جوه الصفحة':o.link?'⚠ اللينك ده هيفتح في تاب جديد بس':'⚠ ده مش لينك';ok.disabled=!v||!/^https?:\/\//.test(v)};
- inp.oninput=draw;inp.onkeydown=e=>{if(e.key==='Enter'&&!ok.disabled)ok.click()};ok.onclick=()=>{set(inp.value.trim());m.close();toast('اتحط اللينك')};
+ let busy=false;
+ const draw=()=>{const v=inp.value.trim(),o=vidOf(v);pv.style.backgroundImage=o.thumb?`url("${o.thumb}")`:'';pv.textContent=o.thumb?'':v?(o.embed||o.file?o.name+' ✓':'مش هيتعرض جوه الصفحة'):'هنا هتظهر صورة الفيديو';
+  note.className='vkind '+(o.link||(!o.embed&&!o.file&&v)?'warn':'ok');
+  note.textContent=!v?'':busy?'بيجيب اللينك الكامل...':o.short&&CLOUD?'لينك مختصر: هيتحوّل للينك الكامل لما تدوس تمام':o.short?'⚠ لينك مختصر: افتحه في المتصفح وانسخ اللينك الطويل اللي يظهر':o.kind==='drive'?'✓ '+o.name+'، هيشتغل جوه الصفحة. '+DRIVE_TIP:o.embed||o.file?'✓ '+o.name+'، هيشتغل جوه الصفحة':o.link?'⚠ الموقع ده مش بيسمح يتعرض جوه صفحة تانية، فهيفتح في تاب جديد':'⚠ ده مش لينك';
+  ok.disabled=busy||!v||!/^https?:\/\//.test(v)};
+ inp.oninput=draw;inp.onkeydown=e=>{if(e.key==='Enter'&&!ok.disabled)ok.click()};
+ ok.onclick=async()=>{let v=inp.value.trim();
+  if(vidOf(v).short&&CLOUD){busy=true;draw();try{const r=await api('POST','/media/resolve',{url:v});if(r&&r.url){v=r.url;inp.value=v}}catch(e){}busy=false;draw()}
+  set(v);m.close();toast('اتحط اللينك: '+(vidOf(v).name||''))};
  b.append(inp,note,pv);const ft=document.createElement('footer');ft.appendChild(ok);m.box.append(b,ft);draw();setTimeout(()=>inp.focus(),30);
 }
 function imgsField(obj,k){

@@ -19,7 +19,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY server/package.json ./
-COPY index.html admin.html admin-cloud.js content.js ui.js robots.txt /site/
+COPY index.html admin.html admin-cloud.js content.js ui.js video.js robots.txt /site/
 COPY img /site/img
 RUN mkdir -p /data/media/img /data/media/video && chown -R node:node /data
 USER node

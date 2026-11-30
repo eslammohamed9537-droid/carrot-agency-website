@@ -443,6 +443,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 </div>
 
 <script src="ui.js"></script>
+<script src="video.js"></script>
 <script src="config.js"></script>
 <!-- content.js with a fresh address each time, so the browser never shows an old copy after a save -->
 <script>document.write('<script src="content.js?v='+Date.now()+'"><\/script>')</script>
@@ -482,18 +483,8 @@ const ICONS={
 /* an item's icon: its own picture, an emoji, or one of the ready icons */
 const ico=i=>i.iconImg?`<img src="${esc(i.iconImg)}" alt="" loading="lazy">`:i.emoji?`<span class="emo">${esc(i.emoji)}</span>`:icon(i.icon);
 const icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[n]||ICONS.star)+'</svg>';
-const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:''};
-/* a video field holds a file (video/x.mp4 or an uploaded URL) or a link from YouTube, Instagram, TikTok, Vimeo or Facebook */
-function vidOf(v){
- v=String(v||'').trim();if(!v)return null;
- const y=ytId(v);if(y)return{yt:y,thumb:'https://i.ytimg.com/vi/'+y+'/hqdefault.jpg',big:'https://i.ytimg.com/vi/'+y+'/maxresdefault.jpg',embed:'https://www.youtube-nocookie.com/embed/'+y+'?rel=0&playsinline=1&modestbranding=1&autoplay=1'};
- let m=v.match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/);if(m)return{embed:'https://www.instagram.com/reel/'+m[1]+'/embed/'};
- m=v.match(/tiktok\.com\/.*\/video\/(\d+)/);if(m)return{embed:'https://www.tiktok.com/embed/v2/'+m[1]};
- m=v.match(/vimeo\.com\/(?:video\/)?(\d+)/);if(m)return{embed:'https://player.vimeo.com/video/'+m[1]+'?autoplay=1'};
- if(/facebook\.com|fb\.watch/.test(v))return{embed:'https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(v)+'&autoplay=1'};
- if(/^https?:\/\//.test(v)&&!/\.(mp4|webm|mov|m4v)(\?|$)/i.test(v))return{link:v};
- return{file:v};
-}
+/* what a video link is and how to play it: video.js (shared with the dashboard) */
+const ytId=VIDEO.ytId,vidOf=v=>VIDEO.parse(v);
 const FRAME_ALLOW='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
 /* maxresdefault does not exist for every video; YouTube then sends a tiny grey picture, so drop back to the normal one */
 function ytBig(img,o){img.src=o.big;img.addEventListener('load',()=>{if(img.naturalWidth<200)img.src=o.thumb},{once:true});img.addEventListener('error',()=>{img.src=o.thumb},{once:true})}
@@ -629,16 +620,18 @@ function setupHero(s){
   let m;const o=vidOf(sh.video);
   if(o&&o.yt){m=el('div','hero-yt');m.dataset.yt=o.yt;const ph=el('img');ph.alt='';ph.decoding='async';m.appendChild(ph);
    const pic=sh.img||o.big;if(i===0){if(sh.img)ph.src=sh.img;else ytBig(ph,o);ph.fetchPriority='high'}else m.dataset.src=pic}
+  else if(o&&o.bg){m=el('div','hero-yt');m.dataset.bg=o.bg;const ph=el('img');ph.alt='';ph.decoding='async';m.appendChild(ph);
+   const pic=sh.img||o.thumb||'';if(i===0){ph.src=pic;ph.fetchPriority='high'}else m.dataset.src=pic}
   else if(o&&o.file){m=el('video');m.muted=true;m.playsInline=true;m.setAttribute('playsinline','');m.preload=i===0?'auto':'none';
    if(sh.img)m.poster=sh.img;if(i===0)m.src=o.file;else m.dataset.src=o.file;
    m.onended=()=>{if(shots.length>1)go(hi+1);else{m.currentTime=0;m.play().catch(()=>{})}}}
-  else{m=el('img');m.alt='';m.decoding='async';if(i===0){m.src=sh.img;m.fetchPriority='high'}else m.dataset.src=sh.img}
+  else{const pic=sh.img||(o&&o.thumb)||'';m=el('img');m.alt='';m.decoding='async';if(i===0){m.src=pic;m.fetchPriority='high'}else m.dataset.src=pic}
   media.appendChild(m);
   const d=el('button');d.type='button';d.setAttribute('aria-label',L(sh.cap));d.onclick=()=>go(i);dots.appendChild(d);
  });
  function go(i){
   const ms=media.children,ds=dots.children;
-  ms[hi].classList.remove('on');ds[hi].classList.remove('on');if(ms[hi].pause)ms[hi].pause();if(ms[hi].dataset.yt)ytStop(ms[hi]);
+  ms[hi].classList.remove('on');ds[hi].classList.remove('on');if(ms[hi].pause)ms[hi].pause();if(ms[hi].dataset.yt)ytStop(ms[hi]);if(ms[hi].dataset.bg)bgStop(ms[hi]);
   hi=(i+shots.length)%shots.length;
   const load=m=>{if(m.dataset.src){(m.tagName==='DIV'?m.firstChild:m).src=m.dataset.src;delete m.dataset.src}};
   load(ms[hi]);load(ms[(hi+1)%ms.length]);
@@ -648,6 +641,7 @@ function setupHero(s){
   clearTimeout(heroTimer);
   if(m.tagName==='VIDEO'){const set=()=>{if(m.duration)d.style.setProperty('--slot',m.duration+'s')};if(m.readyState>0)set();else m.onloadedmetadata=set;
    m.currentTime=0;if(!reduce)m.play().catch(()=>{heroTimer=setTimeout(()=>go(hi+1),slot)})}
+  else if(m.dataset.bg){if(!reduce)bgStart(m);if(!reduce&&shots.length>1)heroTimer=setTimeout(()=>go(hi+1),Math.max(slot,20000))} /* these players do not say when they end: give them at least 20 s */
   else if(m.dataset.yt){if(!reduce)ytStart(m,()=>shots.length>1?go(hi+1):ytStart(m,null,d,true),d);else if(shots.length>1)heroTimer=setTimeout(()=>go(hi+1),slot)}
   else if(!reduce&&shots.length>1)heroTimer=setTimeout(()=>go(hi+1),slot);
  }
@@ -665,6 +659,13 @@ function ytStart(m,onEnd,dot,again){
  /* when YouTube never answers (blocked, offline, opened from a file) keep the picture and move on */
  m._seen=false;clearTimeout(m._fb);if(!again)m._fb=setTimeout(()=>{if(!m._seen&&m.classList.contains('on')&&m._end){const e=m._end;m._end=null;e()}},20000);
 }
+/* other players in the hero: a muted looping frame; removed when the shot changes, which stops it */
+function bgStart(m){if(m.querySelector('iframe'))return;const f=el('iframe');f.tabIndex=-1;f.title='';f.setAttribute('aria-hidden','true');f.allow='autoplay; fullscreen';f.src=m.dataset.bg;
+ /* the photo stays until the player says it is really playing (Vimeo's background mode needs a paid account) */
+ f.onload=()=>{try{f.contentWindow.postMessage(JSON.stringify({method:'addEventListener',value:'play'}),'*')}catch(e){}};m.appendChild(f)}
+addEventListener('message',e=>{if(e.origin!=='https://player.vimeo.com')return;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}
+ if(!d||(d.event!=='play'&&d.event!=='playing'))return;const f=[...document.querySelectorAll('.hero-yt iframe')].find(x=>x.contentWindow===e.source);if(f)f.parentNode.classList.add('playing')});
+function bgStop(m){m.classList.remove('playing');const f=m.querySelector('iframe');if(f)f.remove()}
 function ytStop(m){clearTimeout(m._fb);m._end=null;m.classList.remove('playing');const f=m.querySelector('iframe');if(f)ytCmd(f,'pauseVideo')}
 addEventListener('message',e=>{
  if(!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))return;
