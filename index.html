@@ -63,28 +63,6 @@ h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.2;text-wrap:ba
 p{margin:0}
 .wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
-/* walking mascot band ("شخصية متحركة"): the character crosses the band, turns, walks back; each step bobs; the camera flashes */
-.mascot{position:relative;overflow:hidden;height:var(--mh,240px);padding:0!important}
-.mascot .ground{position:absolute;left:0;right:0;bottom:16px;height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--carrot) 55%,transparent) 30%,color-mix(in srgb,var(--carrot) 55%,transparent) 70%,transparent)}
-.mascot .walker{position:absolute;bottom:16px;left:0;height:calc(var(--mh,240px) - 64px);display:block;will-change:transform;animation:mWalk var(--md,16s) linear infinite;text-decoration:none}
-.mascot .flip{height:100%;animation:mFlip var(--md,16s) step-end infinite}
-.mascot.face-r .flip{animation-name:mFlipR}
-.mascot .bob{height:100%;position:relative;transform-origin:50% 100%;animation:mBob .42s ease-in-out infinite alternate}
-.mascot .walker img{height:100%;width:auto;display:block;filter:drop-shadow(0 12px 16px rgba(0,0,0,.45))}
-.mascot .flash{position:absolute;left:var(--fx,50%);top:var(--fy,70%);width:55%;aspect-ratio:1;border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(.2);
-  background:radial-gradient(circle,#fff 0,rgba(255,255,255,.9) 16%,rgba(255,236,190,.4) 38%,transparent 68%);animation:mFlash var(--mf,3.2s) ease-out infinite}
-.mascot .bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 14px;border-radius:16px;background:#fff;color:#1a0b00;font:700 14px var(--body);box-shadow:0 8px 20px rgba(0,0,0,.3)}
-.mascot .bubble::after{content:"";position:absolute;top:100%;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff}
-@keyframes mWalk{0%{transform:translateX(-35vw)}46%,50%{transform:translateX(105vw)}96%,100%{transform:translateX(-35vw)}}
-@keyframes mFlip{0%{transform:scaleX(-1)}48%{transform:scaleX(1)}98%{transform:scaleX(-1)}}
-@keyframes mFlipR{0%{transform:scaleX(1)}48%{transform:scaleX(-1)}98%{transform:scaleX(1)}}
-@keyframes mBob{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-7px) rotate(2deg)}}
-@keyframes mFlash{0%,70%{opacity:0;transform:translate(-50%,-50%) scale(.2)}74%{opacity:1;transform:translate(-50%,-50%) scale(1)}88%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
-/* standing mode, and anyone who asked for less motion: in the middle, no walking */
-.mascot.stand .walker{left:50%;animation:none;transform:translateX(-50%)}.mascot.stand .flip{animation:none}.mascot.stand.face-r .flip{transform:scaleX(-1)}
-.no-anim .mascot .walker{left:50%;transform:translateX(-50%)}
-@media (prefers-reduced-motion:reduce){.mascot .walker{left:50%;transform:translateX(-50%)}}
-
 /* pictures fade in once loaded instead of popping in half-drawn */
 #top img.ld{opacity:0}#top img{transition:opacity .45s ease}
 
@@ -593,12 +571,6 @@ const SECTIONS={
 
  map:(s,id)=>{const src=s.embed&&/^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(s.embed)?s.embed:'https://www.google.com/maps?q='+encodeURIComponent(s.query||L(C.site.address))+'&output=embed';
   return `<section id="${esc(id)}"><div class="wrap">${head(s)}<div class="mapbox" style="--mh:${+s.height||420}px;--mf:${s.dark?'invert(.9) hue-rotate(180deg)':'none'}"><iframe src="${esc(src)}" title="${H(s.title)||'map'}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div></section>`},
-
- mascot:(s,id)=>{const num=(v,d,a,b)=>Math.min(Math.max(v===''||v==null||isNaN(+v)?d:+v,a),b);
-  const style=`--mh:${num(s.height,280,100,500)}px;--md:${num(s.speed,16,4,60)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,50,0,100)}%;--fy:${num(s.flashY,70,0,100)}%`;
-  const inner=`${L(s.bubble)?`<span class="bubble">${H(s.bubble)}</span>`:''}<div class="flip"><div class="bob"><img src="${esc(s.img||'img/mascot-rabbit.png')}" alt="${H(s.alt)}" loading="lazy" decoding="async">${s.flash!==false?'<span class="flash"></span>':''}</div></div>`;
-  const walker=s.link?`<a class="walker" href="${esc(s.link)}"${/^https?:/.test(s.link)?' target="_blank" rel="noopener"':''}>${inner}</a>`:`<div class="walker">${inner}</div>`;
-  return `<section id="${esc(id)}" class="mascot${s.mode==='stand'?' stand':''}${s.facing==='right'?' face-r':''}" style="${style}"${s.link||L(s.bubble)?'':' aria-hidden="true"'}>${s.ground!==false?'<i class="ground"></i>':''}${walker}</section>`},
 
  html:(s,id)=>`<section id="${esc(id)}"><div class="wrap">${L(s.title)?head(s):''}<div class="custom-html">${L(s.code)}</div></div></section>`,
 

@@ -88,7 +88,6 @@ window.CONTENT = {
  },
  "order": [
   "hero",
-  "mascot-1",
   "services",
   "work",
   "rooms",
@@ -1794,44 +1793,6 @@ window.CONTENT = {
    "serviceSource": "auto",
    "locationSource": "auto",
    "serviceOptions": []
-  },
-  "mascot-1": {
-   "type": "mascot",
-   "visible": true,
-   "nav": false,
-   "navLabel": {
-    "ar": "",
-    "en": ""
-   },
-   "style": {
-    "bg": "none",
-    "bgColor": "",
-    "bgImage": "",
-    "overlay": 60,
-    "pad": "m",
-    "width": "normal",
-    "align": "start",
-    "hideTitle": false
-   },
-   "img": "img/mascot-rabbit.png",
-   "mode": "walk",
-   "facing": "left",
-   "speed": 16,
-   "height": 280,
-   "bubble": {
-    "ar": "صوّر معانا 🎬",
-    "en": "Shoot with us 🎬"
-   },
-   "link": "",
-   "flash": true,
-   "flashEvery": 3.2,
-   "flashX": 50,
-   "flashY": 70,
-   "ground": true,
-   "alt": {
-    "ar": "أرنب Carrot بيصوّر بالكاميرا",
-    "en": "The Carrot rabbit filming with a camera"
-   }
   }
  }
 };
