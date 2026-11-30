@@ -307,8 +307,9 @@ const openItems=new Set();            /* expanded list items, by path */
 const DRAFT='carrot-admin-draft'+((window.CARROT_BACKEND||{}).api?'-cloud':'');
 
 /* ---------- sections and their forms ---------- */
-const NAMES={ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
+const NAMES={mascot:'شخصية متحركة',ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
 const HINTS={
+ mascot:'الشخصية بتمشي بعرض الشاشة وترجع، وبتهز مع كل خطوة، والكاميرا بتعمل فلاش. تقدر تغيّر الصورة (PNG من غير خلفية أحسن) وتظبط مكان الفلاش على عدسة الكاميرا.',
  ui:'كل كلمة ثابتة في الموقع: أسامي خانات الفورم، رسايل الأخطاء، وحدات العدّاد، زراير زي "انسخ الرقم". اللي تسيبه فاضي بيفضل على الكلام الأصلي (مكتوب باهت جوه الخانة).',
  announce:'الشريط الصغير اللي فوق الصفحة: عرض أو خصم أو أي تنويه. حدد آخر يوم في العرض والشريط هيختفي لوحده بعده.',
  site:'الاسم واللوجو ورقم الواتساب والعنوان واللينكات. بتظهر في الهيدر والفوتر وقسم التواصل.',
@@ -332,11 +333,11 @@ const HINTS={
  html:'للمتقدمين: اكتب HTML بنفسك (مثلاً كود فورم أو ويدجت من موقع تاني).',
  booking:'فورم يملاه العميل: اسمه ورقمه والخدمة واللوكيشن والميعاد. الخدمات واللوكيشنز بتتملى لوحدها من الأسعار والغرف. مع الباك إند الطلب بيوصل لقسم "الحجوزات"، ومن غيره بيتبعت على واتساب.'
 };
-const MULTI=['services','faq','booking','block','stats','gallery','video','logos','cta','quotes','map','html'];
+const MULTI=['mascot','services','faq','booking','block','stats','gallery','video','logos','cta','quotes','map','html'];
 const TYPE_INFO=[
  ['booking','فورم حجز','العميل يبعت طلب حجز'], ['block','قسم نص وصورة','عنوان وكلام وصورة وزرار'],['stats','أرقام','14 لوكيشن، +200 عميل...'],['gallery','معرض صور','شبكة صور بتكبر لما تدوس'],
  ['video','فيديو','يوتيوب أو ملف فيديو'],['logos','شعارات العملاء','لوجوهات البراندات'],['cta','بانر دعوة','جملة وزرار حجز'],
- ['services','كروت خدمات','كروت بأيقونة وعنوان ووصف'],['faq','أسئلة وأجوبة','أسئلة بتتفتح لما تدوس'],
+ ['mascot','شخصية متحركة','الأرنب ماشي بيصوّر بالكاميرا'],['services','كروت خدمات','كروت بأيقونة وعنوان ووصف'],['faq','أسئلة وأجوبة','أسئلة بتتفتح لما تدوس'],
  ['quotes','آراء مكتوبة','كلام العملاء من غير فيديو'],['map','خريطة','خريطة جوجل للمكان'],['html','كود حر','للمتقدمين']
 ];
 const STYLE={g:'شكل القسم',adv:true,s:'الخلفية والمسافات والعرض'};
@@ -371,6 +372,23 @@ const SOC_OPTS=[['facebook','فيسبوك'],['instagram','إنستجرام'],['t
 /* an icon can be a ready one, an emoji, or a picture */
 const ICON_FIELDS=opts=>[{k:'icon',t:'select',l:'الأيقونة',s:'جاهزة',opts},{k:'emoji',t:'str',l:'أو إيموجي',s:'مثلاً 🎙️ (بيغلب على الأيقونة)'},{k:'iconImg',t:'img',l:'أو صورة صغيرة',s:'PNG أو SVG (بتغلب على الاتنين)'}];
 const SCHEMA={
+ mascot:[
+  {k:'img',t:'img',l:'صورة الشخصية',s:'PNG شفافة من غير خلفية. لو فاضية: الأرنب'},
+  {k:'mode',t:'choice',l:'الحركة',opts:[['walk','ماشي بعرض الشاشة'],['stand','واقف في النص']],view:o=>o.mode==='stand'?'stand':'walk',set:v=>v},
+  {k:'facing',t:'choice',l:'الصورة نفسها باصّة ناحية',s:'عشان يمشي ووشه قدامه',opts:[['left','الشمال'],['right','اليمين']],view:o=>o.facing==='right'?'right':'left',set:v=>v},
+  {k:'speed',t:'range',l:'مدة اللفة (رايح جاي)',s:'أقل = أسرع',min:4,max:60,unit:' ث',def:16,when:o=>o.mode!=='stand'},
+  {k:'height',t:'range',l:'الحجم',min:100,max:500,unit:'px',def:280},
+  {k:'bubble',t:'text',l:'كلام في فقاعة فوقه',s:'اختياري، مثلاً: صوّر معانا 🎬'},
+  {k:'link',t:'str',l:'لما حد يدوس عليه يروح فين',s:'اختياري: #booking-1 أو لينك واتساب',dir:'ltr'},
+  {g:'فلاش الكاميرا'},
+  {k:'flash',t:'bool',l:'الكاميرا بتعمل فلاش'},
+  {k:'flashEvery',t:'range',l:'كل قد إيه',min:1,max:15,step:.5,unit:' ث',def:3.2,when:o=>o.flash!==false},
+  {k:'flashX',t:'range',l:'مكان الفلاش بالعرض',s:'حرّكه لحد ما ييجي على العدسة',min:0,max:100,unit:'%',def:50,when:o=>o.flash!==false},
+  {k:'flashY',t:'range',l:'مكان الفلاش بالطول',min:0,max:100,unit:'%',def:70,when:o=>o.flash!==false},
+  {k:'ground',t:'bool',l:'خط الأرض اللي ماشي عليه'},
+  {k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة وجوجل'},
+  ...NAV
+ ],
  ui:UI_SCHEMA,
  theme:[
   {k:'_presets',t:'presets',l:'أشكال جاهزة',s:'دوسة واحدة بتغيّر كل الألوان، وبعدها تقدر تعدّل براحتك'},
@@ -575,6 +593,7 @@ const SCHEMA={
  ]
 };
 const NEW={
+ mascot:()=>({img:'img/mascot-rabbit.png',mode:'walk',facing:'left',speed:16,height:280,bubble:T('صوّر معانا 🎬','Shoot with us 🎬'),link:'',flash:true,flashEvery:3.2,flashX:50,flashY:70,ground:true,alt:T('أرنب Carrot بيصوّر بالكاميرا','The Carrot rabbit filming with a camera')}),
  services:()=>({eyebrow:T(),title:T('خدمات','Services'),items:[{icon:'star',emoji:'',iconImg:'',title:T('خدمة','Service'),text:T()}]}),
  faq:()=>({eyebrow:T(),title:T('أسئلة','Questions'),items:[{q:T('سؤال؟','Question?'),a:T()}]}),
  booking:()=>({eyebrow:T('احجز أونلاين','Book online'),title:T('ابعت طلب حجز','Send a booking request'),text:T('املا البيانات وهنكلمك نأكد الميعاد.','Fill in your details and we will call you to confirm.'),button:T('ابعت الطلب','Send request'),success:T('وصلنا طلبك ✓ هنكلمك قريب.','Got it ✓ We will call you soon.'),showService:true,showLocation:true,showDate:true,showTime:true,showMessage:true,serviceSource:'auto',locationSource:'auto',timeOptions:[T('الصبح','Morning'),T('بعد الضهر','Afternoon'),T('بالليل','Evening')],extra:[]}),
