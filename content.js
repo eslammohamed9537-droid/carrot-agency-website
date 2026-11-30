@@ -1827,7 +1827,7 @@ window.CONTENT = {
    "flashEvery": 3.2,
    "flashX": 50,
    "flashY": 70,
-   "ground": true,
+   "groundStyle": "grass",
    "alt": {
     "ar": "أرنب Carrot بيصوّر بالكاميرا",
     "en": "The Carrot rabbit filming with a camera"

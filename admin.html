@@ -385,7 +385,7 @@ const SCHEMA={
   {k:'flashEvery',t:'range',l:'كل قد إيه',min:1,max:15,step:.5,unit:' ث',def:3.2,when:o=>o.flash!==false},
   {k:'flashX',t:'range',l:'مكان الفلاش بالعرض',s:'حرّكه لحد ما ييجي على العدسة',min:0,max:100,unit:'%',def:50,when:o=>o.flash!==false},
   {k:'flashY',t:'range',l:'مكان الفلاش بالطول',min:0,max:100,unit:'%',def:70,when:o=>o.flash!==false},
-  {k:'ground',t:'bool',l:'خط الأرض اللي ماشي عليه'},
+  {k:'groundStyle',t:'choice',l:'الأرض اللي ماشي عليها',opts:[['grass','🌿 عشب'],['line','خط رفيع'],['none','من غير']],view:o=>o.ground===false?'none':['line','none'].includes(o.groundStyle)?o.groundStyle:'grass',set:v=>v},
   {k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة وجوجل'},
   ...NAV
  ],
@@ -593,7 +593,7 @@ const SCHEMA={
  ]
 };
 const NEW={
- mascot:()=>({img:'img/mascot-rabbit.png',mode:'walk',facing:'left',speed:16,height:280,bubble:T('صوّر معانا 🎬','Shoot with us 🎬'),link:'',flash:true,flashEvery:3.2,flashX:50,flashY:70,ground:true,alt:T('أرنب Carrot بيصوّر بالكاميرا','The Carrot rabbit filming with a camera')}),
+ mascot:()=>({img:'img/mascot-rabbit.png',mode:'walk',facing:'left',speed:16,height:280,bubble:T('صوّر معانا 🎬','Shoot with us 🎬'),link:'',flash:true,flashEvery:3.2,flashX:50,flashY:70,groundStyle:'grass',alt:T('أرنب Carrot بيصوّر بالكاميرا','The Carrot rabbit filming with a camera')}),
  services:()=>({eyebrow:T(),title:T('خدمات','Services'),items:[{icon:'star',emoji:'',iconImg:'',title:T('خدمة','Service'),text:T()}]}),
  faq:()=>({eyebrow:T(),title:T('أسئلة','Questions'),items:[{q:T('سؤال؟','Question?'),a:T()}]}),
  booking:()=>({eyebrow:T('احجز أونلاين','Book online'),title:T('ابعت طلب حجز','Send a booking request'),text:T('املا البيانات وهنكلمك نأكد الميعاد.','Fill in your details and we will call you to confirm.'),button:T('ابعت الطلب','Send request'),success:T('وصلنا طلبك ✓ هنكلمك قريب.','Got it ✓ We will call you soon.'),showService:true,showLocation:true,showDate:true,showTime:true,showMessage:true,serviceSource:'auto',locationSource:'auto',timeOptions:[T('الصبح','Morning'),T('بعد الضهر','Afternoon'),T('بالليل','Evening')],extra:[]}),
