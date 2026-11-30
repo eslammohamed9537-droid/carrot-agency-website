@@ -109,6 +109,8 @@ p{margin:0}
 .hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--night) 2%,color-mix(in srgb,var(--night) calc(55%*var(--hd)),transparent) 35%,color-mix(in srgb,var(--night) calc(15%*var(--hd)),transparent) 70%,color-mix(in srgb,var(--night) calc(50%*var(--hd)),transparent))}
 .hero-inner{width:100%;padding-block:140px 56px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:24px;align-items:end}
 .hero-card{padding:34px}
+/* the hero's boxes: --hbox (dashboard "حجم المربعات", default 70%) scales text, spacing and width together */
+.hero-card,.reel-meta{zoom:var(--hbox,.7);width:calc(var(--hbox,.7)*100%)}.hero-card{justify-self:start}.reel-meta{justify-self:end}
 .kicker{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--ink);padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--glass-edge);margin-bottom:18px}
 .kicker b{width:8px;height:8px;border-radius:50%;background:#ff3b30;box-shadow:0 0 10px #ff3b30;animation:rec 1.6s infinite}
 @keyframes rec{50%{opacity:.25}}
@@ -124,7 +126,7 @@ p{margin:0}
 .dots button::before{content:"";position:absolute;inset:16px 0;border-radius:4px;background:rgba(255,255,255,.22)}
 .dots button.on::after{content:"";position:absolute;inset:16px 0;border-radius:4px;background:var(--carrot);transform-origin:right;animation:fill var(--slot,6s) linear forwards}
 @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (max-width:860px){.hero-inner{grid-template-columns:1fr}.hero-card{padding:24px}}
+@media (max-width:860px){.hero-inner{grid-template-columns:1fr}.hero-card{padding:24px}.hero-card,.reel-meta{width:100%}}
 
 section{padding-block:48px}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:18px;margin-bottom:30px}
@@ -852,7 +854,7 @@ function applyTheme(){
 const HERO_H={full:'min(100vh,1000px)',tall:'min(92vh,860px)',medium:'min(74vh,700px)',short:'min(58vh,560px)'};
 function styleSection(id,s){
  const e=$(id);if(!e)return;const st=s.style||{};
- if(e.classList.contains('hero')){e.style.setProperty('--hero-h',HERO_H[s.height]||HERO_H.tall);e.style.setProperty('--hd',(s.darkness==null||s.darkness===''?100:+s.darkness)/100);return}
+ if(e.classList.contains('hero')){e.style.setProperty('--hero-h',HERO_H[s.height]||HERO_H.tall);e.style.setProperty('--hd',(s.darkness==null||s.darkness===''?100:+s.darkness)/100);e.style.setProperty('--hbox',Math.min(Math.max(s.boxSize==null||s.boxSize===''?70:+s.boxSize,40),120)/100);return}
  const c=e.classList;
  if(st.pad&&st.pad!=='m')c.add('pad-'+st.pad);if(st.width&&st.width!=='normal')c.add('w-'+st.width);
  if(st.align==='center')c.add('al-c');if(st.hideTitle)c.add('hide-title');

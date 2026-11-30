@@ -456,6 +456,7 @@ const SCHEMA={
   {g:'شكل الهيرو'},
   {k:'height',t:'choice',l:'الطول',opts:[['short','قصير'],['medium','متوسط'],['tall','طويل'],['full','الشاشة كلها']]},
   {k:'interval',t:'range',l:'كل لقطة صورة تفضل قد إيه',s:'الفيديو بيكمل لآخره',min:2,max:20,unit:' ث'},
+  {k:'boxSize',t:'range',l:'حجم المربعات اللي على الصورة',s:'مربع العنوان ومربع اسم اللقطة',min:50,max:100,unit:'%',def:70},
   {k:'darkness',t:'range',l:'تغميق الصورة',min:0,max:160,unit:'%'},
   {k:'nowShowing',t:'text',l:'الكلمة فوق اسم اللقطة'},
   {k:'shots',t:'list',l:'اللقطات',title:i=>L(i.cap)||'لقطة',thumb:i=>i.img||vThumb(i.video),of:[{k:'img',t:'img',l:'الصورة',s:'ولو فيه فيديو، دي بتظهر لحد ما يحمّل. مع يوتيوب ممكن تسيبها فاضية'},{k:'video',t:'video',l:'فيديو',s:'اختياري: لينك يوتيوب أو ملف. بيشتغل من غير صوت لحد آخره وبعدين اللقطة اللي بعدها'},{k:'cap',t:'text',l:'اسم اللقطة'}],make:()=>({img:'',video:'',cap:T('','')})}
@@ -779,7 +780,7 @@ function field(obj,f,path){
   case 'range':{
    const l=labelEl(f);l.htmlFor=id;w.appendChild(l);const row=document.createElement('div');row.className='rangef';
    const rg=document.createElement('input');rg.type='range';rg.id=id;rg.min=f.min;rg.max=f.max;rg.step=f.step||1;
-   const out=document.createElement('output');const v=obj[f.k]==null||obj[f.k]===''?+f.min:+obj[f.k];rg.value=v;out.textContent=v+(f.unit||'');
+   const out=document.createElement('output');const v=obj[f.k]==null||obj[f.k]===''?(f.def!=null?f.def:+f.min):+obj[f.k];rg.value=v;out.textContent=v+(f.unit||'');
    rg.oninput=()=>{obj[f.k]=+rg.value;out.textContent=rg.value+(f.unit||'');changed()};
    row.append(rg,out);w.appendChild(row);break}
   case 'choice':{
