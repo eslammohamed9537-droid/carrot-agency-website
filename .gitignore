@@ -16,3 +16,6 @@ backup/
 upload/
 
 .DS_Store
+
+# photos and videos downloaded from the live site (they live on the server)
+/media/
