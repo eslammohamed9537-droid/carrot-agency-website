@@ -9,11 +9,11 @@ import { Admin } from '../auth/auth.guard';
 /* Uploads are saved in MEDIA_DIR/img or MEDIA_DIR/video and served at /media/...
    The content stores "media/img/<name>" (relative, like the built-in img/ files). */
 const TYPES: Record<'img' | 'video', Record<string, string>> = {
-  img: { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' },
+  img: { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg' },
   video: { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' },
 };
 const kindOf = (k: unknown) => (k === 'video' ? 'video' : k === 'img' ? 'img' : null);
-const SAFE_PATH = /^(img|video)\/[a-z0-9][a-z0-9-]{0,80}\.(jpg|png|webp|gif|mp4|webm|mov)$/;
+const SAFE_PATH = /^(img|video)\/[a-z0-9][a-z0-9-]{0,80}\.(jpg|png|webp|gif|avif|svg|mp4|webm|mov)$/;
 
 for (const k of ['img', 'video']) fs.mkdirSync(path.join(CONFIG.mediaDir, k), { recursive: true });
 

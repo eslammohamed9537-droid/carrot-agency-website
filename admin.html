@@ -935,16 +935,50 @@ async function gallery(kind,onPick){
  if(!dir&&!CLOUD){const e=document.createElement('div');e.className='empty';e.textContent='وصّل فولدر الموقع عشان تشوف كل الصور اللي في فولدر img، مش بس المستخدمة.';m.box.appendChild(e)}
 }
 
+/* ---------- pictures: any format in, a light web picture out ----------
+   iPhone HEIC/HEIF is converted in the browser (heic2any, loaded only when needed);
+   BMP, TIFF, ICO... and anything over 2000px or 700 KB becomes WebP at most 2000px wide;
+   GIF (may be animated) and SVG stay as they are. Used by both upload paths. */
+const HEIC_LIB='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',TIFF_LIB='https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js';
+const loadOnce=src=>window['_ld_'+src]||(window['_ld_'+src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('مقدرتش أحمّل محوّل صور الآيفون. اتأكد من النت.'));document.head.appendChild(s)}));
+const IMG_ACCEPT='image/*,.heic,.heif,.avif,.bmp,.tif,.tiff,.ico,.svg';
+async function prepareImage(file){
+ const ext=(file.name.split('.').pop()||'').toLowerCase(),type=(file.type||'').toLowerCase(),base=file.name.replace(/\.[^.]*$/,'')||'image';
+ if(type==='image/svg+xml'||ext==='svg'||type==='image/gif'||ext==='gif')return file;
+ let src=file;
+ if(/heic|heif/.test(type)||ext==='heic'||ext==='heif'){
+  toast('بيحوّل صورة الآيفون...');await loadOnce(HEIC_LIB);
+  const out=await heic2any({blob:file,toType:'image/jpeg',quality:.92});src=Array.isArray(out)?out[0]:out;
+ }
+ /* TIFF: Chrome cannot open it, so read it with UTIF (loaded only when needed) */
+ if(type==='image/tiff'||ext==='tif'||ext==='tiff'){
+  await loadOnce(TIFF_LIB);const buf=await file.arrayBuffer(),ifds=UTIF.decode(buf);UTIF.decodeImage(buf,ifds[0]);
+  const w=ifds[0].width,h=ifds[0].height,c0=document.createElement('canvas');c0.width=w;c0.height=h;
+  c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(UTIF.toRGBA8(ifds[0]).buffer),w,h),0,0);
+  src=await new Promise(r=>c0.toBlob(r,'image/png'));
+ }
+ const web=src===file&&/^image\/(jpeg|png|webp|avif)$/.test(type);
+ let bmp;try{bmp=await createImageBitmap(src)}catch(e){if(web)return file;throw new Error('الصيغة دي ('+(ext||type||'?')+') مش بتتفتح في المتصفح. افتح الصورة واحفظها JPG أو PNG وارفعها تاني.')}
+ if(web&&Math.max(bmp.width,bmp.height)<=2000&&file.size<=700*1024){bmp.close&&bmp.close();return file}
+ const k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+ let blob=await new Promise(r=>c.toBlob(r,'image/webp',.86));
+ if(!blob||blob.type!=='image/webp')blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));
+ if(!blob)throw new Error('مقدرتش أجهّز الصورة.');
+ if(web&&blob.size>=file.size)return file;
+ return new File([blob],base+(blob.type==='image/webp'?'.webp':'.jpg'),{type:blob.type});
+}
+
 /* copy a file from the computer into img/ or video/ in the site folder */
 async function upload(kind,onPick){
  if(CLOUD)return cloudUpload(kind,onPick);
  if(!dir){if(!window.showDirectoryPicker){toast('البراوزر ده مش بيدعم رفع الملفات. استخدم Chrome أو Edge.',true);return}
   if(!await connect())return}
- const fi=$('fileIn');fi.value='';fi.accept=kind==='img'?'image/*':'video/*';
+ const fi=$('fileIn');fi.value='';fi.accept=kind==='img'?IMG_ACCEPT:'video/*';
  fi.onchange=async()=>{
-  const file=fi.files[0];if(!file)return;
+  let file=fi.files[0];if(!file)return;
+  if(kind==='img'){try{const before=file.size;file=await prepareImage(file);if(file.size<before)toast('اتظبطت الصورة: '+Math.round(before/1024)+' ← '+Math.round(file.size/1024)+' KB')}catch(e){toast(e.message,true);return}}
   if(kind==='video'&&file.size>25*1024*1024&&!confirm('الفيديو ده حجمه '+Math.round(file.size/1048576)+' ميجا، وده هيخلي الصفحة تقيلة على الموبايل.\n\nالأسهل: ارفعه على يوتيوب وحط اللينك بزرار "حط لينك يوتيوب".\n\nترفعه هنا برضه؟'))return;
-  if(kind==='img'&&file.size>3*1024*1024)toast('الصورة كبيرة ('+Math.round(file.size/1048576)+' ميجا). يُفضّل تصغّرها لعرض 1600 بكسل.');
   try{
    const sub=kind==='img'?'img':'video',d=await dir.getDirectoryHandle(sub,{create:true});
    const dot=file.name.lastIndexOf('.'),ext=(dot>0?file.name.slice(dot+1):(kind==='img'?'jpg':'mp4')).toLowerCase().replace(/[^a-z0-9]/g,'');

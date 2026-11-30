@@ -63,6 +63,9 @@ h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.2;text-wrap:ba
 p{margin:0}
 .wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
+/* pictures fade in once loaded instead of popping in half-drawn */
+#top img.ld{opacity:0}#top img{transition:opacity .45s ease}
+
 /* ambient color blobs so the glass has something to refract */
 .aura{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 .aura i{position:absolute;border-radius:50%;filter:blur(100px);opacity:var(--aura)}
@@ -790,9 +793,14 @@ function setupContact(){
   try{navigator.clipboard.writeText(v.textContent).then(()=>{btn.textContent=u('copied');setTimeout(()=>btn.textContent=u('copy'),1500)},sel)}catch(e){sel()}};
 }
 
+/* cards, galleries and logos: hide a picture until it has arrived, then fade it in (not the hero, which has its own fades) */
+function fadeIn(){document.querySelectorAll('#top img:not(.hero-media img)').forEach(im=>{if(im.complete&&im.naturalWidth)return;im.classList.add('ld');const done=()=>im.classList.remove('ld');im.addEventListener('load',done,{once:true});im.addEventListener('error',done,{once:true})})}
+
 /* ---------- lightbox and video modal ---------- */
 const lb=$('lb'),lbImg=$('lb-img'),lbCap=$('lb-cap');let lbSet=[],lbI=0,lbName='',lbFrom=null;
-function lbShow(i){lbI=(i+lbSet.length)%lbSet.length;lbImg.src=lbSet[lbI];lbImg.alt=lbName;
+function lbShow(i){lbI=(i+lbSet.length)%lbSet.length;lbImg.src=lbSet[lbI];
+ [1,-1].forEach(d=>{if(lbSet.length>1){const p=new Image();p.decoding='async';p.src=lbSet[(lbI+d+lbSet.length)%lbSet.length]}});/* the next and previous photos are ready before they are needed */
+ lbImg.alt=lbName;
  lbCap.textContent=((lbCaps&&lbCaps[lbI])||lbName)+(lbSet.length>1?' · '+(lbI+1)+u('of')+lbSet.length:'');$('lb-prev').hidden=$('lb-next').hidden=lbSet.length<2}
 let lbCaps=null;
 function openLb(l){lbFrom=document.activeElement;lbSet=(l.imgs&&l.imgs.length)?l.imgs:[l.cover];lbName=L(l.name);lbCaps=l.caps||null;lbShow(l.start||0);lb.hidden=false;document.body.style.overflow='hidden';$('lb-close').focus()}
@@ -919,6 +927,7 @@ function render(){
  shown.forEach(id=>setups[type(id)]&&setups[type(id)](C.sections[id],id));
  shown.forEach(id=>styleSection(id,C.sections[id]));
  document.querySelectorAll('#top img[data-yt]').forEach(im=>ytBig(im,vidOf('https://youtu.be/'+im.dataset.yt)));
+ fadeIn();
  document.querySelectorAll('#top button.lite').forEach(b=>b.onclick=()=>{const f=el('iframe');f.src=b.dataset.embed;f.allow=FRAME_ALLOW;f.allowFullscreen=true;f.title=b.getAttribute('aria-label')||'video';b.replaceWith(f)});
 
  /* header, nav, footer */

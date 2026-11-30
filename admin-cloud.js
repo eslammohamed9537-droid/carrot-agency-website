@@ -211,25 +211,15 @@ function mergeAllowed(remote) {
 }
 
 /* ---------- media ---------- */
-async function shrinkImage(file) {
-  /* big photos are resized to 2000px and re-encoded so the site stays fast */
-  if (!/^image\/(jpeg|webp)$/.test(file.type) || file.size < 700 * 1024) return file;
-  try {
-    const bmp = await createImageBitmap(file); const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
-    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
-  } catch (e) { return file; }
-}
 async function cloudUpload(kind, onPick) {
   if (!can('media')) { toast('مش عندك صلاحية ترفع ملفات. تقدر تختار من الموجود.', true); return; }
-  const fi = $('fileIn'); fi.value = ''; fi.accept = kind === 'img' ? 'image/jpeg,image/png,image/webp,image/gif' : 'video/mp4,video/webm,video/quicktime';
+  const fi = $('fileIn'); fi.value = ''; fi.accept = kind === 'img' ? IMG_ACCEPT : 'video/mp4,video/webm,video/quicktime';
   fi.onchange = async () => {
     let file = fi.files[0]; if (!file) return;
     if (kind === 'video' && file.size > 25 * 1024 * 1024 && !confirm('الفيديو ده ' + Math.round(file.size / 1048576) + ' ميجا، وده هيخلي الموقع تقيل على الموبايل وبياكل من مساحة السيرفر.\n\nالأسهل: ارفعه على يوتيوب وحط اللينك بزرار "حط لينك يوتيوب".\n\nترفعه هنا برضه؟')) return;
     if (file.size > 100 * 1024 * 1024) { toast('أكبر حجم مسموح 100 ميجا.', true); return; }
-    if (kind === 'img') file = await shrinkImage(file);
+    /* any picture format in; a light web picture out (prepareImage in admin.html) */
+    if (kind === 'img') { try { file = await prepareImage(file); } catch (e) { toast(e.message, true); return; } }
     toast('بيترفع... ' + Math.round(file.size / 1024) + ' KB');
     const form = new FormData(); form.append('file', file, file.name);
     try { const r = await api('POST', '/media?kind=' + kind, form); toast('اترفع ✓'); onPick(r.url); }

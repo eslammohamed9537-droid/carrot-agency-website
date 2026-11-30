@@ -31,7 +31,9 @@ async function main() {
   const files = { maxAge: '7d' };
   app.use('/img', express.static(site('img'), files));
   app.use('/video', express.static(site('video'), files));
-  app.use('/media', express.static(CONFIG.mediaDir, { maxAge: '365d', immutable: true }));
+  /* uploads; an SVG opened on its own may not run scripts on this site */
+  app.use('/media', express.static(CONFIG.mediaDir, { maxAge: '365d', immutable: true,
+    setHeaders: (res, p) => { if (p.endsWith('.svg')) res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"); } }));
   for (const f of ['admin.html', 'admin-cloud.js']) {
     app.use('/' + f, (req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
