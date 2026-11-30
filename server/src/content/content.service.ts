@@ -37,7 +37,7 @@ export class ContentService {
   async save(me: Me, content: unknown) {
     const bad = validContent(content);
     if (bad) throw new BadRequestException(bad);
-    if (JSON.stringify(content).length > 3_000_000) throw new BadRequestException('content_too_big');
+    if (JSON.stringify(content).length > 50_000_000) throw new BadRequestException('content_too_big');
     const result = await this.db.$transaction(async tx => {
       /* lock the row so two saves at the same moment are checked one after the other */
       await tx.$executeRaw`SELECT id FROM site_content WHERE id = 1 FOR UPDATE`;

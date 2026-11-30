@@ -39,7 +39,7 @@ const ERRORS = {
 const fail = (e, fallback) => {
   const m = (e && e.message) || '';
   if (e && e.status === 429) return 'محاولات كتير ورا بعض. استنى شوية وجرّب تاني.';
-  if (e && e.status === 413) return 'الملف أكبر من المسموح (100 ميجا).';
+  if (e && e.status === 413) return 'الملف أكبر من المسموح على السيرفر.';
   if (/fetch|network|Load failed/i.test(m)) return 'مفيش اتصال بالسيرفر. اتأكد من النت.';
   return ERRORS[m] || permError(m) || fallback || m;
 };
@@ -211,18 +211,27 @@ function mergeAllowed(remote) {
 }
 
 /* ---------- media ---------- */
+/* uploads with a live percentage, so big files show they are moving (fetch cannot report upload progress) */
+function sendWithProgress(path, form) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('POST', BK.api + path); x.withCredentials = true;
+    let last = -1;
+    x.upload.onprogress = e => { if (!e.lengthComputable) return; const p = Math.floor(e.loaded / e.total * 100); if (p !== last) { last = p; toast('بيترفع... ' + p + '% (' + mb(e.loaded) + ' من ' + mb(e.total) + ')'); } };
+    x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status >= 200 && x.status < 300) res(d); else { const err = new Error((d && d.message) || ('HTTP ' + x.status)); err.status = x.status; rej(err); } };
+    x.onerror = () => rej(new Error('network')); x.send(form);
+  });
+}
+const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' ميجا' : Math.max(1, Math.round(n / 1024)) + ' KB';
 async function cloudUpload(kind, onPick) {
   if (!can('media')) { toast('مش عندك صلاحية ترفع ملفات. تقدر تختار من الموجود.', true); return; }
-  const fi = $('fileIn'); fi.value = ''; fi.accept = kind === 'img' ? IMG_ACCEPT : 'video/mp4,video/webm,video/quicktime';
+  const fi = $('fileIn'); fi.value = ''; fi.accept = kind === 'img' ? IMG_ACCEPT : 'video/*,.mkv,.avi,.mov,.m4v,.3gp';
   fi.onchange = async () => {
     let file = fi.files[0]; if (!file) return;
-    if (kind === 'video' && file.size > 25 * 1024 * 1024 && !confirm('الفيديو ده ' + Math.round(file.size / 1048576) + ' ميجا، وده هيخلي الموقع تقيل على الموبايل وبياكل من مساحة السيرفر.\n\nالأسهل: ارفعه على يوتيوب وحط اللينك بزرار "حط لينك يوتيوب".\n\nترفعه هنا برضه؟')) return;
-    if (file.size > 100 * 1024 * 1024) { toast('أكبر حجم مسموح 100 ميجا.', true); return; }
-    /* any picture format in; a light web picture out (prepareImage in admin.html) */
+    /* any size; pictures keep their format and quality (only HEIC/TIFF are converted, see prepareImage) */
     if (kind === 'img') { try { file = await prepareImage(file); } catch (e) { toast(e.message, true); return; } }
-    toast('بيترفع... ' + Math.round(file.size / 1024) + ' KB');
     const form = new FormData(); form.append('file', file, file.name);
-    try { const r = await api('POST', '/media?kind=' + kind, form); toast('اترفع ✓'); onPick(r.url); }
+    try { const r = await sendWithProgress('/media?kind=' + kind, form); toast('اترفع ✓ ' + mb(file.size)); onPick(r.url); }
     catch (e) { toast('الرفع منفعش: ' + fail(e, ''), true); }
   };
   fi.click();

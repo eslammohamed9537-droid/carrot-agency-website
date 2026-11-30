@@ -7,20 +7,35 @@ import { CONFIG } from '../common/config';
 import { Admin } from '../auth/auth.guard';
 
 /* Uploads are saved in MEDIA_DIR/img or MEDIA_DIR/video and served at /media/...
-   The content stores "media/img/<name>" (relative, like the built-in img/ files). */
-const TYPES: Record<'img' | 'video', Record<string, string>> = {
-  img: { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg' },
-  video: { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' },
+   The content stores "media/img/<name>" (relative, like the built-in img/ files).
+   Any picture or video format is accepted, at any size. The saved extension always comes from
+   this list (never straight from the visitor), so nothing can be served as a web page. */
+const EXT: Record<'img' | 'video', Record<string, string>> = {
+  img: { 'image/jpeg': 'jpg', 'image/pjpeg': 'jpg', 'image/png': 'png', 'image/apng': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif',
+    'image/svg+xml': 'svg', 'image/bmp': 'bmp', 'image/x-ms-bmp': 'bmp', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico',
+    'image/tiff': 'tiff', 'image/heic': 'heic', 'image/heif': 'heif', 'image/jxl': 'jxl' },
+  video: { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/ogg': 'ogv', 'video/3gpp': '3gp',
+    'video/x-matroska': 'mkv', 'video/x-msvideo': 'avi', 'video/mpeg': 'mpeg', 'video/x-flv': 'flv', 'video/x-ms-wmv': 'wmv' },
 };
+const ALLOWED = { img: new Set(Object.values(EXT.img).concat(['jpeg', 'tif'])), video: new Set(Object.values(EXT.video).concat(['mpg'])) };
 const kindOf = (k: unknown) => (k === 'video' ? 'video' : k === 'img' ? 'img' : null);
-const SAFE_PATH = /^(img|video)\/[a-z0-9][a-z0-9-]{0,80}\.(jpg|png|webp|gif|avif|svg|mp4|webm|mov)$/;
+/* the extension to save with, or null when the file is not a picture/video */
+function extFor(kind: 'img' | 'video', file: { mimetype: string; originalname: string }): string | null {
+  const known = EXT[kind][(file.mimetype || '').toLowerCase()];
+  if (known) return known;
+  const own = (file.originalname.split('.').pop() || '').toLowerCase();
+  const fitsKind = (file.mimetype || '').startsWith(kind === 'img' ? 'image/' : 'video/') || /^(application\/octet-stream|)$/.test(file.mimetype || '');
+  return fitsKind && ALLOWED[kind].has(own) ? own : null;
+}
+const ALL_EXT = [...ALLOWED.img, ...ALLOWED.video].join('|');
+const SAFE_PATH = new RegExp(`^(img|video)\\/[a-z0-9][a-z0-9-]{0,80}\\.(${ALL_EXT})$`);
 
 for (const k of ['img', 'video']) fs.mkdirSync(path.join(CONFIG.mediaDir, k), { recursive: true });
 
 const storage = diskStorage({
   destination: (req, _file, cb) => cb(null, path.join(CONFIG.mediaDir, kindOf(req.query.kind) || 'img')),
   filename: (req, file, cb) => {
-    const kind = kindOf(req.query.kind)!, ext = TYPES[kind][file.mimetype];
+    const kind = kindOf(req.query.kind)!, ext = extFor(kind, file);
     const base = file.originalname.replace(/\.[^.]*$/, '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || kind;
     cb(null, `${Date.now().toString(36)}-${base}.${ext}`);
   },
@@ -44,10 +59,11 @@ export class MediaController {
   @Post() @Admin('media')
   @UseInterceptors(FileInterceptor('file', {
     storage,
-    limits: { fileSize: 100 * 1024 * 1024, files: 1 },
+    /* no size limit unless MAX_UPLOAD_MB is set in .env */
+    limits: { files: 1, ...(CONFIG.maxUploadMb ? { fileSize: CONFIG.maxUploadMb * 1024 * 1024 } : {}) },
     fileFilter: (req, file, cb) => {
-      const kind = kindOf(req.query.kind);
-      cb(kind && TYPES[kind][file.mimetype] ? null : new BadRequestException('bad_file_type'), !!kind && !!TYPES[kind][file.mimetype]);
+      const kind = kindOf(req.query.kind), ok = !!kind && !!extFor(kind, file);
+      cb(ok ? null : new BadRequestException('bad_file_type'), ok);
     },
   }))
   upload(@Query('kind') kind: string, @UploadedFile() file?: Express.Multer.File) {

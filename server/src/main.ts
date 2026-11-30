@@ -10,7 +10,7 @@ import { CONFIG } from './common/config';
 async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.set('trust proxy', 1); /* behind Caddy: the visitor's real IP is used for rate limits */
-  app.useBodyParser('json', { limit: '4mb' });
+  app.useBodyParser('json', { limit: '64mb' });
   app.use(cookieParser());
   app.disable('x-powered-by');
 
@@ -45,6 +45,8 @@ async function main() {
 
   app.enableShutdownHooks();
   await app.listen(CONFIG.port, '0.0.0.0');
+  /* big uploads on slow connections can take long: no time limit on a request (Node's default is 5 minutes) */
+  const http = app.getHttpServer(); http.requestTimeout = 0; http.timeout = 0;
   console.log(`Carrot API on :${CONFIG.port} · site ${CONFIG.siteDir} · media ${CONFIG.mediaDir}`);
 }
 main();

@@ -18,5 +18,7 @@ export const CONFIG = {
   /* "false" only for plain http while testing locally */
   secureCookies: env('COOKIE_SECURE', 'true') !== 'false',
   sessionDays: 7,
+  /* upload size cap in MB; 0 (the default) means no limit */
+  maxUploadMb: Math.max(0, +env('MAX_UPLOAD_MB', '0') || 0),
 };
 if (CONFIG.sessionSecret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');
