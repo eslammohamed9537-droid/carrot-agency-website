@@ -307,8 +307,9 @@ const openItems=new Set();            /* expanded list items, by path */
 const DRAFT='carrot-admin-draft'+((window.CARROT_BACKEND||{}).api?'-cloud':'');
 
 /* ---------- sections and their forms ---------- */
-const NAMES={mascot:'شخصية متحركة',ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
+const NAMES={popup:'نافذة العرض',mascot:'شخصية متحركة',ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
 const HINTS={
+ popup:'نافذة بتطلع للزائر وهو فاتح الموقع: عرض، خصم، أو أي إعلان. إنت بتتحكم في كلامها وصورتها وزرارها، إمتى تظهر وكام مرة، وشكلها. وإنت فاتح القسم ده بتشوفها في المعاينة على طول.',
  mascot:'الشخصية بتمشي بعرض الشاشة وترجع، وبتهز مع كل خطوة، والكاميرا بتعمل فلاش. تقدر تغيّر الصورة (PNG من غير خلفية أحسن) وتظبط مكان الفلاش على عدسة الكاميرا.',
  ui:'كل كلمة ثابتة في الموقع: أسامي خانات الفورم، رسايل الأخطاء، وحدات العدّاد، زراير زي "انسخ الرقم". اللي تسيبه فاضي بيفضل على الكلام الأصلي (مكتوب باهت جوه الخانة).',
  announce:'الشريط الصغير اللي فوق الصفحة: عرض أو خصم أو أي تنويه. حدد آخر يوم في العرض والشريط هيختفي لوحده بعده.',
@@ -429,6 +430,41 @@ const SCHEMA={
   {k:'bg',t:'color',l:'لون الشريط'},{k:'color',t:'color',l:'لون الكلام'},
   {k:'shine',t:'bool',l:'لمعة بتعدّي على الشريط',s:'تلفت النظر للعرض'},
   {k:'dismiss',t:'bool',l:'الزائر يقدر يقفله (×)'}
+ ],
+ popup:[
+  {k:'show',t:'bool',l:'اعرض النافذة للزوار',s:'وإنت فاتح القسم ده بتشوفها في المعاينة حتى لو مخفية'},
+  {g:'الكلام'},
+  {k:'tag',t:'text',l:'الكلمة المميزة',s:'اختياري، كبسولة فوق العنوان، مثلاً: 🔥 عرض خاص'},
+  {k:'title',t:'text',l:'العنوان',s:'مثلاً: خصم 35% على أول حلقة بودكاست'},
+  {k:'text',t:'area',l:'التفاصيل',s:'اختياري: سطر أو اتنين عن العرض'},
+  {k:'img',t:'img',l:'صورة',s:'اختياري: أي صورة للعرض'},
+  {k:'imgPos',t:'choice',l:'مكان الصورة',opts:[['top','فوق'],['side','جنب الكلام'],['bg','خلفية للنافذة']],view:o=>['side','bg'].includes(o.imgPos)?o.imgPos:'top',set:v=>v,when:o=>!!o.img},
+  {k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة',when:o=>!!o.img},
+  {g:'الزراير'},
+  {k:'btnText',t:'text',l:'كلام الزرار',s:'سيبه فاضي عشان تخفيه، مثلاً: احجز العرض'},
+  {k:'link',t:'choice',l:'الزرار بيروح فين',opts:[['whatsapp','واتساب برسالة العرض'],['#contact','قسم التواصل'],['#prices','الأسعار'],['close','يقفل النافذة بس'],['custom','لينك تاني']],view:o=>['whatsapp','#contact','#prices','close'].includes(o.link||'')?o.link:'custom'},
+  {k:'link',t:'str',l:'اللينك',s:'مثلاً #booking-1 أو https://...',dir:'ltr',when:o=>!['whatsapp','#contact','#prices','close'].includes(o.link||'')},
+  {k:'laterText',t:'text',l:'زرار "مش دلوقتي"',s:'زرار صغير تحت بيقفل النافذة. سيبه فاضي عشان تخفيه'},
+  {k:'closeX',t:'bool',l:'علامة × للقفل فوق'},
+  {k:'outside',t:'bool',l:'الدوس برّه النافذة يقفلها'},
+  {g:'إمتى تظهر'},
+  {k:'trigger',t:'choice',l:'تظهر لما',opts:[['load','الزائر يفتح الموقع'],['scroll','ينزل في الصفحة'],['exit','يجي يقفل الصفحة']],view:o=>['scroll','exit'].includes(o.trigger)?o.trigger:'load',set:v=>v,s:'"يجي يقفل": لما الماوس يطلع ناحية التابات. على الموبايل بتظهر لما ينزل لنص الصفحة'},
+  {k:'delay',t:'range',l:'بعد كام ثانية',min:0,max:60,unit:' ث',def:3,when:o=>o.trigger!=='exit'},
+  {k:'scrollPct',t:'range',l:'لما ينزل قد إيه من الصفحة',min:5,max:100,step:5,unit:'%',def:40,when:o=>o.trigger==='scroll'},
+  {k:'freq',t:'choice',l:'تتكرر قد إيه',opts:[['always','كل مرة يفتح الموقع'],['session','مرة كل زيارة'],['day','مرة كل كام ساعة'],['once','مرة واحدة بس']],view:o=>['session','day','once'].includes(o.freq)?o.freq:'always',set:v=>v,s:'لو غيّرت العنوان أو الكلام، النافذة بتظهر تاني لكل الناس كإنها عرض جديد'},
+  {k:'everyHours',t:'range',l:'كل كام ساعة',min:1,max:168,unit:' ساعة',def:24,when:o=>o.freq==='day'},
+  {k:'device',t:'choice',l:'تظهر على',opts:[['all','كل الأجهزة'],['phone','الموبايل بس'],['desktop','الكمبيوتر بس']],view:o=>['phone','desktop'].includes(o.device)?o.device:'all',set:v=>v},
+  {g:'مدة العرض'},
+  {k:'until',t:'date',l:'آخر يوم في العرض',s:'اختياري: بعد اليوم ده النافذة مش بتظهر'},
+  {k:'untilTime',t:'time',l:'الساعة كام بالظبط',s:'اختياري: لو فاضي، آخر اليوم',when:o=>!!o.until},
+  {k:'timer',t:'bool',l:'⏳ عدّاد تنازلي جوه النافذة',when:o=>!!o.until},
+  {g:'الشكل'},
+  {k:'position',t:'choice',l:'مكانها',opts:[['center','في النص'],['bottom','تحت'],['corner','ركن صغير']],view:o=>['bottom','corner'].includes(o.position)?o.position:'center',set:v=>v,s:'"ركن صغير" مش بيغطي الصفحة، والزائر يقدر يكمّل وهي ظاهرة'},
+  {k:'size',t:'choice',l:'الحجم',opts:[['s','صغير'],['m','وسط'],['l','كبير']],view:o=>['s','l'].includes(o.size)?o.size:'m',set:v=>v},
+  {k:'anim',t:'choice',l:'طريقة الظهور',opts:[['zoom','تكبير'],['up','تطلع من تحت'],['fade','تظهر بهدوء'],['shake','تكبير وهزة'],['none','من غير حركة']],view:o=>['up','fade','shake','none'].includes(o.anim)?o.anim:'zoom',set:v=>v},
+  {k:'overlay',t:'range',l:'تغميق الصفحة ورا النافذة',min:0,max:90,unit:'%',def:60,when:o=>o.position!=='corner'},
+  {k:'bg',t:'color',l:'لون النافذة',s:'فاضي = زجاج غامق'},{k:'color',t:'color',l:'لون الكلام'},
+  {k:'btnBg',t:'color',l:'لون الزرار',s:'فاضي = برتقالي البراند'},{k:'btnColor',t:'color',l:'لون كلام الزرار'}
  ],
  site:[
   {g:'الأساسيات'},
@@ -614,9 +650,12 @@ const ytId=VIDEO.ytId,vidOf=v=>VIDEO.parse(v)||{};
 const vThumb=v=>vidOf(v).thumb||'';
 const newStyle=()=>({bg:'none',bgColor:'',bgImage:'',overlay:60,pad:'m',width:'normal',align:'start',hideTitle:false});
 const L=o=>o==null?'':typeof o==='string'?o:(o.ar||o.en||'');
-const PANELS=['site','announce','ui','theme','bookings','team'];
+/* a ready example the first time the popup panel is opened (hidden until the owner ticks "show") */
+const newPopup=()=>({show:false,tag:T('🔥 عرض خاص','🔥 Special offer'),title:T('خصم على أول حجز','A discount on your first booking'),text:T('احجز حلقتك الأولى معانا النهارده واستفيد بالعرض.','Book your first episode with us today and get the offer.'),
+ btnText:T('احجز العرض على واتساب','Book on WhatsApp'),link:'whatsapp',laterText:T('مش دلوقتي','Not now'),closeX:true,outside:true,trigger:'load',delay:3,freq:'always',position:'center',size:'m',anim:'zoom'});
+const PANELS=['site','announce','popup','ui','theme','bookings','team'];
 const typeOf=id=>PANELS.includes(id)?id:(C.sections[id].type||id);
-const objOf=id=>id==='site'?C.site:id==='ui'?(C.ui=C.ui||{}):id==='announce'?(C.site.announce=C.site.announce||{}):id==='theme'?(C.theme=C.theme||{}):C.sections[id];
+const objOf=id=>id==='site'?C.site:id==='ui'?(C.ui=C.ui||{}):id==='announce'?(C.site.announce=C.site.announce||{}):id==='popup'?(C.site.popup=C.site.popup||newPopup()):id==='theme'?(C.theme=C.theme||{}):C.sections[id];
 const nameOf=id=>{const t=typeOf(id);if(MULTI.includes(t)&&id!==t)return L(C.sections[id].title)||NAMES[t];return NAMES[t]||id};
 
 /* ---------- change tracking, undo, draft ---------- */
@@ -677,7 +716,7 @@ function drawSide(){
  };
  if(can('bookings'))row('bookings',false);if(!CLOUD||(me&&me.role==='owner'))row('team',false);
  const hh=document.createElement('h2');hh.textContent='الموقع';s.appendChild(hh);
- if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
+ if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('popup',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
  const h=document.createElement('h2');h.textContent='أقسام الصفحة بالترتيب';s.appendChild(h);
  C.order.forEach(id=>{if(C.sections[id])row(id,true)});
  if(CLOUD&&me)setTimeout(badge);
@@ -709,15 +748,20 @@ function drawEdit(){
  if(current==='bookings'){drawBookings();return}
  if(current==='team'){drawTeam();return}
  const keep=$('edit').scrollTop;
- const allowed=current==='site'||current==='announce'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
+ const allowed=current==='site'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
  if(!allowed){const e=$('edit');e.innerHTML='';const h=document.createElement('h2');h.textContent=nameOf(current);const b=document.createElement('div');b.className='banner';b.textContent='مش عندك صلاحية تعدّل القسم ده. لو محتاجها، اطلبها من صاحب الموقع.';e.append(h,b);return}
  const obj=objOf(current),type=typeOf(current);
+ if(current==='popup')pushPreview(); /* the preview opens it right away, even before the first edit */
  const h=document.createElement('h2');h.textContent=nameOf(current);e.appendChild(h);
  const p=document.createElement('p');p.className='hint';p.textContent=HINTS[type]||'';e.appendChild(p);
  if(current==='announce'){const a=obj,end=/^\d{4}-\d{2}-\d{2}$/.test(a.until||'')?new Date(a.until+'T'+(/^\d{2}:\d{2}$/.test(a.untilTime||'')?a.untilTime+':00':'23:59:59')):null;
   const bn=document.createElement('div');bn.className='banner';
   if(!a.show)bn.textContent='الشريط مخفي دلوقتي. علّم على "اعرض الشريط" عشان يظهر.';else if(end&&end<new Date())bn.textContent='العرض خلص يوم '+a.until+'، فالشريط مش ظاهر للزوار. غيّر التاريخ أو امسحه.';
   else if(!end)bn.textContent='عايز عدّاد تنازلي؟ حدد "آخر يوم في العرض" تحت، وبعدها علّم على العدّاد.';
+  if(bn.textContent)e.appendChild(bn)}
+ if(current==='popup'){const a=obj,end=/^\d{4}-\d{2}-\d{2}$/.test(a.until||'')?new Date(a.until+'T'+(/^\d{2}:\d{2}$/.test(a.untilTime||'')?a.untilTime+':00':'23:59:59')):null;
+  const bn=document.createElement('div');bn.className='banner';
+  if(!a.show)bn.textContent='النافذة مش ظاهرة للزوار دلوقتي (بس إنت شايفها في المعاينة). علّم على "اعرض النافذة للزوار" واحفظ.';else if(end&&end<new Date())bn.textContent='العرض خلص يوم '+a.until+'، فالنافذة مش بتظهر للزوار. غيّر التاريخ أو امسحه.';
   if(bn.textContent)e.appendChild(bn)}
  if(!PANELS.includes(current)&&obj.visible===false){const bn=document.createElement('div');bn.className='banner';bn.textContent='القسم ده مخفي من الصفحة دلوقتي. دوس على العين جنبه في القايمة عشان يظهر.';e.appendChild(bn)}
  if(!localTip()){const tp=document.createElement('div');tp.className='tip';tp.innerHTML='<p><b>أسهل طريقة:</b> دوس على أي كلمة أو صورة في المعاينة، وهتفتحلك الخانة بتاعتها هنا على طول. أو اكتب أي كلمة في خانة البحث فوق القايمة.</p>';
@@ -1159,7 +1203,7 @@ function findPath(obj,base,text,src,lang){
  return best;
 }
 function jumpTo(panel,path,lang){
- if(panel==='site'&&/^site\.announce\b/.test(path||'')){panel='announce';path=path.replace(/^site\.announce/,'announce')}
+ if(panel==='site'&&/^site\.(announce|popup)\b/.test(path||'')){const k=path.match(/^site\.(\w+)/)[1];panel=k;path=path.replace(/^site\.\w+/,k)}
  if(!PANELS.includes(panel)&&!C.sections[panel])return;
  if(path){const re=/\[\d+\]/g;let m;while((m=re.exec(path)))openItems.add(path.slice(0,m.index+m[0].length))}
  if($('app').classList.contains('show-prev'))$('prevToggle').click();
@@ -1196,7 +1240,7 @@ function runFind(){
  if(!hits.length){out.innerHTML='<div class="none">مفيش حاجة فيها الكلمة دي</div>';return}
  hits.forEach(h=>{const b=document.createElement('button');b.type='button';
   const i=h.v.toLowerCase().indexOf(q),a=Math.max(0,i-18),snip=(a?'…':'')+esc(h.v.slice(a,i))+'<mark>'+esc(h.v.slice(i,i+q.length))+'</mark>'+esc(h.v.slice(i+q.length,i+q.length+40));
-  b.innerHTML=`<small>${esc(nameOf(/^site\.announce\b/.test(h.p)?'announce':h.panel))}${h.lg==='en'?' · EN':''}</small><span>${snip}</span>`;
+  b.innerHTML=`<small>${esc(nameOf(/^site\.(announce|popup)\b/.test(h.p)?h.p.match(/^site\.(\w+)/)[1]:h.panel))}${h.lg==='en'?' · EN':''}</small><span>${snip}</span>`;
   b.onclick=()=>jumpTo(h.panel,h.p,h.lg||'ar');
   b.onkeydown=e=>{if(e.key==='ArrowDown'&&b.nextSibling){e.preventDefault();b.nextSibling.focus()}if(e.key==='ArrowUp'){e.preventDefault();(b.previousSibling||$('findIn')).focus()}};
   out.appendChild(b)});
