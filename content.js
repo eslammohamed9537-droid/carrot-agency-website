@@ -1819,8 +1819,8 @@ window.CONTENT = {
    "speed": 24,
    "height": 280,
    "bubble": {
-    "ar": "صوّر معانا 🎬",
-    "en": "Shoot with us 🎬"
+    "ar": "الحق صوّر معانا",
+    "en": "Hurry, shoot with us"
    },
    "link": "",
    "flash": true,
