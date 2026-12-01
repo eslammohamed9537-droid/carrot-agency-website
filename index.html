@@ -84,19 +84,26 @@ p{margin:0}
 @keyframes mSwayBack{0%{transform:skewX(5deg)}100%{transform:skewX(-5deg)}}
 @keyframes mDrift{from{background-position-x:0,0}to{background-position-x:14px,0}}
 .mascot.on-grass .walker{bottom:6px}
-/* two-picture mascot: runs in, stops in the middle and shoots twice (flash), runs out; the loop restarts off screen */
-.mascot.two .walker{animation-name:mWalkStop}
-.mascot.two .flip{animation:none;position:relative}
-.mascot.two .pose-run{animation:mRun .3s ease-in-out infinite alternate,mShowRun var(--md,16s) step-end infinite}
+/* two-picture mascot, there and back: runs in from the left, stops in the middle and shoots twice, runs out right;
+   turns while off screen and comes back in from the right the same way, out left, and again.
+   The shooting picture is shown 40% taller (--ps, matched by eye on the head size) so the rabbit keeps the running pose's body size;
+   the band grows to fit it and the bubble sits above it. --md is the whole round trip. */
+.mascot.two{--ps:1.4;height:calc(var(--mh,280px) + (var(--mh,280px) - 64px) * (var(--ps) - 1))}
+.mascot.two .walker{animation-name:mWalkTwo}
+.mascot.two .flip{position:relative;animation:mFlipTwo var(--md,24s) step-end infinite}
+.mascot.two .pose-run{animation:mRun .3s ease-in-out infinite alternate,mShowRun var(--md,24s) step-end infinite}
 .mascot.two:not(.face-r) .pose-run img{transform:scaleX(-1)}
-.mascot.two .pose-stop{position:absolute;bottom:0;left:50%;height:100%;transform:translateX(-50%);opacity:0;animation:mShowStop var(--md,16s) step-end infinite}
+.mascot.two .pose-stop{position:absolute;bottom:0;left:50%;height:calc(var(--ps) * 100%);transform:translateX(-50%);opacity:0;animation:mShowStop var(--md,24s) step-end infinite}
 .mascot.two .pose-stop img{height:100%;width:auto;display:block;filter:drop-shadow(0 12px 16px rgba(0,0,0,.45))}
-.mascot.two .flash{width:70%;animation:mFlash2 var(--md,16s) ease-out infinite}
-@keyframes mWalkStop{0%{transform:translateX(-35vw)}30%,45%{transform:translateX(calc(50vw - 50%))}75%,100%{transform:translateX(105vw)}}
+.mascot.two .flash{width:70%;animation:mFlash2 var(--md,24s) ease-out infinite}
+.mascot.two .bubble{bottom:calc(var(--ps) * 100% + 8px)}
+@keyframes mWalkTwo{0%{transform:translateX(-35vw)}17%,27%{transform:translateX(calc(50vw - 50%))}44%,50%{transform:translateX(105vw)}67%,77%{transform:translateX(calc(50vw - 50%))}94%,100%{transform:translateX(-35vw)}}
+@keyframes mFlipTwo{0%{transform:scaleX(1)}47%{transform:scaleX(-1)}97%{transform:scaleX(1)}}
 @keyframes mRun{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-10px) rotate(2deg)}}
-@keyframes mShowRun{0%{opacity:1}30%{opacity:0}45%{opacity:1}}
-@keyframes mShowStop{0%{opacity:0}30%{opacity:1}45%{opacity:0}}
-@keyframes mFlash2{0%,33%{opacity:0;transform:translate(-50%,-50%) scale(.2)}34.5%{opacity:1;transform:translate(-50%,-50%) scale(1)}37%,38.5%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}39.8%{opacity:1;transform:translate(-50%,-50%) scale(1)}42.5%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+@keyframes mShowRun{0%{opacity:1}17%{opacity:0}27%{opacity:1}67%{opacity:0}77%{opacity:1}}
+@keyframes mShowStop{0%{opacity:0}17%{opacity:1}27%{opacity:0}67%{opacity:1}77%{opacity:0}}
+@keyframes mFlash2{0%,18.5%{opacity:0;transform:translate(-50%,-50%) scale(.2)}19.6%{opacity:1;transform:translate(-50%,-50%) scale(1)}21.2%,22.2%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}23.2%{opacity:1;transform:translate(-50%,-50%) scale(1)}25%,68.5%{opacity:0;transform:translate(-50%,-50%) scale(.2)}69.6%{opacity:1;transform:translate(-50%,-50%) scale(1)}71.2%,72.2%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}73.2%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%,100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+.mascot.stand.two .flip{animation:none}
 @keyframes mWalk{0%{transform:translateX(-35vw)}46%,50%{transform:translateX(105vw)}96%,100%{transform:translateX(-35vw)}}
 @keyframes mFlip{0%{transform:scaleX(-1)}48%{transform:scaleX(1)}98%{transform:scaleX(-1)}}
 @keyframes mFlipR{0%{transform:scaleX(1)}48%{transform:scaleX(-1)}98%{transform:scaleX(1)}}
@@ -616,10 +623,10 @@ const SECTIONS={
  map:(s,id)=>{const src=s.embed&&/^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed/.test(s.embed)?s.embed:'https://www.google.com/maps?q='+encodeURIComponent(s.query||L(C.site.address))+'&output=embed';
   return `<section id="${esc(id)}"><div class="wrap">${head(s)}<div class="mapbox" style="--mh:${+s.height||420}px;--mf:${s.dark?'invert(.9) hue-rotate(180deg)':'none'}"><iframe src="${esc(src)}" title="${H(s.title)||'map'}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div></section>`},
 
- mascot:(s,id)=>{const num=(v,d,a,b)=>Math.min(Math.max(v===''||v==null||isNaN(+v)?d:+v,a),b);
-  const style=`--mh:${num(s.height,280,100,500)}px;--md:${num(s.speed,16,4,60)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,11,0,100)}%;--fy:${num(s.flashY,43,0,100)}%`;
+ mascot:(s,id)=>{const num=(v,d,a,b)=>Math.min(Math.max(v===''||v==null||isNaN(+v)?d:+v,a),b),two=!!s.img2&&s.mode!=='stand';
+  const style=`--mh:${num(s.height,280,100,500)}px;--md:${num(s.speed,two?24:16,4,90)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,11,0,100)}%;--fy:${num(s.flashY,43,0,100)}%${two?`;--ps:${num(s.stopScale,140,60,220)/100}`:''}`;
   /* two pictures: run across, stop in the middle and shoot (img2), run on. One picture: walk there and back */
-  const two=!!s.img2&&s.mode!=='stand',fl=s.flash!==false?'<span class="flash"></span>':'',run=esc(s.img||'img/mascot-run.png'),alt=H(s.alt);
+  const fl=s.flash!==false?'<span class="flash"></span>':'',run=esc(s.img||'img/mascot-run.png'),alt=H(s.alt);
   const one=s.mode==='stand'&&s.img2?esc(s.img2):run;
   const inner=`${L(s.bubble)?`<span class="bubble">${H(s.bubble)}</span>`:''}<div class="flip">${two
     ?`<div class="bob pose-run"><img src="${run}" alt="${alt}" loading="lazy" decoding="async"></div><div class="pose-stop"><img src="${esc(s.img2)}" alt="" loading="lazy" decoding="async">${fl}</div>`

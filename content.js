@@ -1816,7 +1816,7 @@ window.CONTENT = {
    "img": "img/mascot-run.png",
    "mode": "walk",
    "facing": "right",
-   "speed": 16,
+   "speed": 24,
    "height": 280,
    "bubble": {
     "ar": "صوّر معانا 🎬",
@@ -1832,7 +1832,8 @@ window.CONTENT = {
     "ar": "أرنب Carrot بيجري وبيصوّر بالكاميرا",
     "en": "The Carrot rabbit running and filming"
    },
-   "img2": "img/mascot-shoot.png"
+   "img2": "img/mascot-shoot.png",
+   "stopScale": 140
   }
  }
 };
