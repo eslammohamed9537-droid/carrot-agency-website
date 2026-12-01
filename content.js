@@ -1813,9 +1813,9 @@ window.CONTENT = {
     "align": "start",
     "hideTitle": false
    },
-   "img": "img/mascot-rabbit.png",
+   "img": "img/mascot-run.png",
    "mode": "walk",
-   "facing": "left",
+   "facing": "right",
    "speed": 16,
    "height": 280,
    "bubble": {
@@ -1825,13 +1825,14 @@ window.CONTENT = {
    "link": "",
    "flash": true,
    "flashEvery": 3.2,
-   "flashX": 50,
-   "flashY": 70,
+   "flashX": 11,
+   "flashY": 43,
    "groundStyle": "grass",
    "alt": {
-    "ar": "أرنب Carrot بيصوّر بالكاميرا",
-    "en": "The Carrot rabbit filming with a camera"
-   }
+    "ar": "أرنب Carrot بيجري وبيصوّر بالكاميرا",
+    "en": "The Carrot rabbit running and filming"
+   },
+   "img2": "img/mascot-shoot.png"
   }
  }
 };
