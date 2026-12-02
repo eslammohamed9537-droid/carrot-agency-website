@@ -525,9 +525,10 @@ const SCHEMA={
  ],
  work:[
   {k:'eyebrow',t:'text',l:'الكلمة الخضرا فوق العنوان'},{k:'title',t:'text',l:'العنوان'},{k:'note',t:'text',l:'ملحوظة تحت العنوان',s:'سيبها فاضية لو مش محتاجها'},
-  {k:'reelsTab',t:'text',l:'اسم تاب الريلز'},{k:'podsTab',t:'text',l:'اسم تاب البودكاست'},
+  {k:'reelsTab',t:'text',l:'اسم تاب الريلز'},{k:'podsTab',t:'text',l:'اسم تاب البودكاست'},{k:'vidsTab',t:'text',l:'اسم تاب الفيديوهات',s:'لو فاضي: فيديوهات'},
   {k:'reels',t:'list',l:'الريلز (طولي)',title:i=>L(i.title)||'ريل',thumb:i=>i.img,of:workItem,make:newWork},
   {k:'pods',t:'list',l:'البودكاست (عرضي)',title:i=>L(i.title)||'حلقة',thumb:i=>i.img,of:workItem,make:()=>Object.assign(newWork(),{tag:T('بودكاست','Podcast')})},
+  {k:'vids',t:'list',l:'الفيديوهات (عرضي)',s:'إعلانات، فيديوهات براندات، إنترفيوهات... أي فيديو عرضي. التاب بيظهر أول ما تضيف فيديو',title:i=>L(i.title)||'فيديو',thumb:i=>i.img,of:workItem,make:()=>Object.assign(newWork(),{tag:T('فيديو','Video')})},
   ...NAV
  ],
  rooms:[

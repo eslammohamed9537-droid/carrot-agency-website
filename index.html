@@ -196,10 +196,10 @@ section{padding-block:48px}
 /* portfolio */
 .rail{display:grid;grid-auto-flow:column;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:6px 18px;scrollbar-width:thin}
 .rail.reels{grid-auto-columns:clamp(200px,22vw,260px)}
-.rail.pods{grid-auto-columns:clamp(280px,40vw,480px)}
+.rail.pods,.rail.vids{grid-auto-columns:clamp(280px,40vw,480px)}
 .work{scroll-snap-align:start;position:relative;border-radius:calc(24px*var(--rk));overflow:hidden;background:var(--card);box-shadow:0 18px 40px rgba(0,0,0,.4)}
 .reels .work{aspect-ratio:9/16}
-.pods .work{aspect-ratio:16/9}
+.pods .work,.vids .work{aspect-ratio:16/9}
 .work{display:block;border:0;padding:0;font:inherit;color:var(--ink);text-align:start;text-decoration:none}
 button.work,a.work{cursor:pointer}
 .work .play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;display:grid;place-items:center;z-index:2;transition:transform .25s}
@@ -628,10 +628,12 @@ const SECTIONS={
 
  services:(s,id)=>`<section id="${esc(id)}"><div class="wrap">${head(s)}</div><div class="wrap"><div class="services">${V(s.items).map(i=>`<article class="svc glass"><span class="ic">${ico(i)}</span><h3>${H(i.title)}</h3><p>${H(i.text)}</p></article>`).join('')}</div></div></section>`,
 
- work:s=>{const r=V(s.reels).length,p=V(s.pods).length;
+ work:s=>{
+  /* three rails (reels, podcast, videos); tabs show when two or more have items, the first with items opens */
+  const T=[['reels',s.reelsTab],['pods',s.podsTab],['vids',L(s.vidsTab)?s.vidsTab:{ar:'فيديوهات',en:'Videos'}]].filter(([k])=>V(s[k]).length),first=T.length?T[0][0]:'reels';
   return `<section id="work"><div class="wrap"><div class="sec-head"><div>${L(s.eyebrow)?`<span class="eyebrow">${H(s.eyebrow)}</span>`:''}<h2>${H(s.title)}</h2>${L(s.note)?`<p class="note">${H(s.note)}</p>`:''}</div>
-   ${r&&p?`<div class="seg glass" role="group" aria-label="${u('workType')}"><button type="button" data-t="reels" aria-pressed="true">${H(s.reelsTab)}</button><button type="button" data-t="pods" aria-pressed="false">${H(s.podsTab)}</button></div>`:''}</div>
-   <div class="rail reels" id="rail-reels"${r?'':' hidden'}></div><div class="rail pods" id="rail-pods"${r?' hidden':''}></div></div></section>`},
+   ${T.length>1?`<div class="seg glass" role="group" aria-label="${u('workType')}">${T.map(([k,n])=>`<button type="button" data-t="${k}" aria-pressed="${k===first}">${H(n)}</button>`).join('')}</div>`:''}</div>
+   ${['reels','pods','vids'].map(k=>`<div class="rail ${k}" id="rail-${k}"${k===first?'':' hidden'}></div>`).join('')}</div></section>`},
 
  rooms:s=>`<section id="rooms"><div class="wrap">${head(s)}</div><div class="wrap">
    <div class="room-tabs glass" id="roomTabs" role="group" aria-label="${u('rooms')}"></div>
@@ -803,10 +805,10 @@ function setupWork(s){
   if(L(w.tag))a.appendChild(el('span','tag',L(w.tag)));
   const info=el('span','info glass');info.append(el('strong',null,L(w.title)));if(L(w.by))info.append(el('span',null,L(w.by)));a.appendChild(info);
   r.appendChild(a)})};
- fill('rail-reels',s.reels,false);fill('rail-pods',s.pods,true);
+ fill('rail-reels',s.reels,false);fill('rail-pods',s.pods,true);fill('rail-vids',s.vids,true);
  document.querySelectorAll('#work .seg button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#work .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  $('rail-reels').hidden=b.dataset.t!=='reels';$('rail-pods').hidden=b.dataset.t!=='pods'});
+  ['reels','pods','vids'].forEach(k=>$('rail-'+k).hidden=b.dataset.t!==k)});
 }
 
 function setupRooms(s){
