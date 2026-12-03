@@ -8,3 +8,9 @@
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }
+
+# An old domain the site moved away from (OLD_DOMAIN in .env) sends visitors to the new one.
+# Without it this is a harmless local name (.localhost gets no public certificate).
+{$OLD_DOMAIN}, www.{$OLD_DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
