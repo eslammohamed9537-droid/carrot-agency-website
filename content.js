@@ -1,4 +1,3 @@
-/* All editable site content. Edit it from admin.html (the dashboard), not by hand. */
 window.CONTENT = {
  "ui": {},
  "site": {
@@ -29,7 +28,7 @@ window.CONTENT = {
    "link": "whatsapp",
    "show": true,
    "text": {
-    "ar": "خصم 35% على أول حجز  بودكاست الشهر ده",
+    "ar": "خصم 35% على أول حجز بودكاست الشهر ده",
     "en": "35% off your first podcast booking this month"
    },
    "color": "#4c2306",
@@ -191,7 +190,7 @@ window.CONTENT = {
       "en": "⏰ Operating Hours:-\n\n📅 Daily from 12:00 PM to 2:00 AM, Saturday through Thursday ✅\n🚨 Friday from 3:00 PM to 11:00 PM\n\n😍 When would you like to make a reservation and pay us a visit ⁉️"
      },
      "q": {
-      "ar": "مواعيد العمل ؟",
+      "ar": "مواعيد العمل؟",
       "en": "What are the working hours?"
      }
     }
@@ -240,24 +239,24 @@ window.CONTENT = {
       "ar": "لوكيشن 6 · غرفة 2",
       "en": "Location 6 · Room 2"
      },
-     "img": "media/img/mx2lmkz7-panorama-room-1.png",
+     "img": "media/img/mx68ix0g-dsc06760.jpg",
      "video": "",
      "hidden": false
-    },
-    {
-     "cap": {
-      "ar": "لوكيشن 5 · غرفة 2",
-      "en": "Location 5 · Room 2"
-     },
-     "img": "img/colorful-set.jpg",
-     "video": ""
     },
     {
      "cap": {
       "ar": "لوكيشن 9 · غرفة 3",
       "en": "Location 9 · Room 3"
      },
-     "img": "img/mustard-sofa.jpg",
+     "img": "media/img/mx6dd348-file-000000006dec81f4bc1a4049a62d5996.png",
+     "video": ""
+    },
+    {
+     "cap": {
+      "ar": "لوكيشن 5 · غرفة 2",
+      "en": "Location 5 · Room 2"
+     },
+     "img": "media/img/mx68l43j-file-0000000021708210bf4872bea10e9112-1.png",
      "video": ""
     },
     {
@@ -265,8 +264,27 @@ window.CONTENT = {
       "ar": "لوكيشن 8 · غرفة 3",
       "en": "Location 8 · Room 3"
      },
-     "img": "img/egyptian-brick.jpg",
-     "video": ""
+     "img": "media/img/mx6dhhq7-file-0000000045b88210bcd0b16b62804412.png",
+     "video": "",
+     "hidden": false
+    },
+    {
+     "cap": {
+      "ar": "",
+      "en": ""
+     },
+     "img": "",
+     "video": "",
+     "hidden": true
+    },
+    {
+     "cap": {
+      "ar": "",
+      "en": ""
+     },
+     "img": "",
+     "video": "",
+     "hidden": true
     }
    ],
    "title": {
@@ -299,7 +317,7 @@ window.CONTENT = {
   "work": {
    "nav": true,
    "note": {
-    "ar": "تحب تكون انت الي جي ",
+    "ar": "تحب تكون انت الي جي",
     "en": "Do you like it to be you?"
    },
    "pods": [
@@ -375,37 +393,37 @@ window.CONTENT = {
    "reels": [
     {
      "by": {
-      "ar": "شركة زهرة",
+      "ar": "شركة معمار الاشراف",
       "en": "Zahra Company"
      },
-     "img": "img/amber-magenta.jpg",
+     "img": "media/img/mx2ol0tu-hq720-2.jpg",
      "tag": {
       "ar": "ريل",
       "en": "Reel"
      },
      "link": "",
      "title": {
-      "ar": "ريل عقارات ",
+      "ar": "ريل عقارات",
       "en": "Real Estate reel"
      },
-     "video": ""
+     "video": "https://youtube.com/shorts/p1KpxrmKjzs?feature=share"
     },
     {
      "by": {
-      "ar": "مثال",
-      "en": "Example"
+      "ar": "مستر عبده عرفات",
+      "en": "Mr Abdo Arafat"
      },
-     "img": "img/rode-mic.jpg",
+     "img": "",
      "tag": {
       "ar": "ريل",
       "en": "Reel"
      },
      "link": "",
      "title": {
-      "ar": "إعلان قصير لمنتج",
-      "en": "Short product ad"
+      "ar": "اعلان تعليمي",
+      "en": "Short Educational ad"
      },
-     "video": ""
+     "video": "https://drive.google.com/file/d/1EKDf2xLp3ZmTmlGhLKmldH-bEjLOtTaM/view?usp=drivesdk"
     },
     {
      "by": {
@@ -1542,7 +1560,7 @@ window.CONTENT = {
     "en": "Open WhatsApp"
    },
    "highlight": {
-    "ar": "مشروعك الجاي معانا ؟",
+    "ar": "مشروعك الجاي معانا؟",
     "en": "your next project?"
    }
   },
@@ -1672,6 +1690,46 @@ window.CONTENT = {
     "en": "Reviews"
    }
   },
+  "mascot-1": {
+   "alt": {
+    "ar": "أرنب Carrot بيصوّر بالكاميرا",
+    "en": "The Carrot rabbit filming with a camera"
+   },
+   "img": "img/mascot-run.png",
+   "nav": false,
+   "img2": "img/mascot-shoot.png",
+   "link": "",
+   "mode": "walk",
+   "type": "mascot",
+   "flash": true,
+   "speed": 24,
+   "style": {
+    "bg": "none",
+    "pad": "m",
+    "align": "start",
+    "width": "normal",
+    "bgColor": "",
+    "bgImage": "",
+    "overlay": 60,
+    "hideTitle": false
+   },
+   "bubble": {
+    "ar": "الحق صوّر معانا",
+    "en": "Hurry, shoot with us"
+   },
+   "facing": "right",
+   "flashX": 11,
+   "flashY": 43,
+   "height": 280,
+   "visible": true,
+   "navLabel": {
+    "ar": "",
+    "en": ""
+   },
+   "stopScale": 140,
+   "flashEvery": 3.2,
+   "groundStyle": "grass"
+  },
   "services": {
    "nav": false,
    "items": [
@@ -1794,46 +1852,6 @@ window.CONTENT = {
    "serviceSource": "auto",
    "locationSource": "auto",
    "serviceOptions": []
-  },
-  "mascot-1": {
-   "type": "mascot",
-   "visible": true,
-   "nav": false,
-   "navLabel": {
-    "ar": "",
-    "en": ""
-   },
-   "style": {
-    "bg": "none",
-    "bgColor": "",
-    "bgImage": "",
-    "overlay": 60,
-    "pad": "m",
-    "width": "normal",
-    "align": "start",
-    "hideTitle": false
-   },
-   "img": "img/mascot-run.png",
-   "mode": "walk",
-   "facing": "right",
-   "speed": 24,
-   "height": 280,
-   "bubble": {
-    "ar": "الحق صوّر معانا",
-    "en": "Hurry, shoot with us"
-   },
-   "link": "",
-   "flash": true,
-   "flashEvery": 3.2,
-   "flashX": 11,
-   "flashY": 43,
-   "groundStyle": "grass",
-   "alt": {
-    "ar": "أرنب Carrot بيجري وبيصوّر بالكاميرا",
-    "en": "The Carrot rabbit running and filming"
-   },
-   "img2": "img/mascot-shoot.png",
-   "stopScale": 140
   }
  }
 };

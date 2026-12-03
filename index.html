@@ -180,7 +180,7 @@ p{margin:0}
 .dots button::before{content:"";position:absolute;inset:16px 0;border-radius:4px;background:rgba(255,255,255,.22)}
 .dots button.on::after{content:"";position:absolute;inset:16px 0;border-radius:4px;background:var(--carrot);transform-origin:right;animation:fill var(--slot,6s) linear forwards}
 @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (max-width:860px){.hero-inner{grid-template-columns:1fr}.hero-card{padding:24px}.hero-card,.reel-meta{width:100%}}
+@media (max-width:860px){.hero-inner{grid-template-columns:1fr}.hero-card{padding:24px}.hero-card,.reel-meta{width:100%}.hero-card{zoom:max(var(--hbox,.7),.84)}}
 
 section{padding-block:48px}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:18px;margin-bottom:30px}
@@ -426,6 +426,35 @@ section.has-bg::before{content:"";position:absolute;inset:0;z-index:-1;backgroun
 @keyframes popShake{0%,100%{transform:none}20%,60%{transform:rotate(-2.5deg)}40%,80%{transform:rotate(2.5deg)}}
 @media (max-width:640px){.pop.img-side .pop-box{display:block;text-align:center}.pop.img-side .pop-body,.pop.img-side .pop-btns{align-items:center}.pop.img-side .pop-timer{justify-content:center}.pop.img-side .pop-img img{max-height:34vh}.pop.img-side .pop-btns .btn{width:100%}
  .pop.at-bottom{padding:0}.pop.at-bottom .pop-box{width:100%;border-radius:calc(22px*var(--rk,1)) calc(22px*var(--rk,1)) 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}}
+
+/* ---------- phones: the photo shows, boxes stay compact, everything lines up ---------- */
+@media (max-width:600px){
+  .hero{min-height:max(var(--hero-h),560px)}
+  .hero-inner{padding-block:calc(120px + 18vh) 22px;gap:12px}
+  html.has-announce .hero-inner{padding-top:calc(120px + 18vh + var(--ann-h,38px))}
+  .hero-media::after{background:linear-gradient(to top,var(--night) 4%,color-mix(in srgb,var(--night) calc(78%*var(--hd)),transparent) 42%,color-mix(in srgb,var(--night) calc(10%*var(--hd)),transparent) 72%,color-mix(in srgb,var(--night) calc(55%*var(--hd)),transparent))}
+  .hero-card.glass{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 2px}
+  .hero-card{zoom:max(var(--hbox,.7),.84)}
+  .hero-card.glass::before{display:none}
+  .hero h1{text-shadow:0 2px 18px rgba(0,0,0,.55)}
+  .hero .lead{color:color-mix(in srgb,var(--ink) 82%,transparent);text-shadow:0 1px 10px rgba(0,0,0,.6)}
+  .hero .ctas .btn{flex:1;justify-content:center}
+  .reel-meta{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 12px;padding:10px 16px}
+  .reel-meta small{display:none}
+  .reel-meta strong{font-size:16px}
+  .reel-meta .dots{flex:1 1 100%}
+  .dots button{height:22px;padding:4px 0}.dots button::before,.dots button.on::after{inset:9px 0}
+  .rail{gap:12px}.rail.reels{grid-auto-columns:58vw}.rail.pods,.rail.vids{grid-auto-columns:84vw}
+  .work .info{left:8px;right:8px;bottom:8px;padding:9px 12px}
+  .work .info strong{font-size:14.5px}.work .info span{font-size:12px}
+  .work .tag{top:10px;right:10px;font-size:11px;padding:3px 9px}
+  .loc{aspect-ratio:5/4}
+  .loc .info{left:8px;right:8px;bottom:8px;padding:9px 13px;gap:2px}
+  .loc .info strong{font-size:15.5px}
+  .loc .info p{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .room-head h3{font-size:22px}
+  footer .wrap{flex-direction:column;justify-content:center;text-align:center}
+}
 /* --ann-h is the bar's real height (it wraps to two lines on phones) */
 .has-announce .top{top:calc(var(--ann-h,38px) + 12px + env(safe-area-inset-top,0px))}
 .has-announce .hero-inner{padding-top:calc(140px + var(--ann-h,38px))}
@@ -673,7 +702,7 @@ const SECTIONS={
   return `<section id="${esc(id)}"><div class="wrap">${head(s)}<div class="mapbox" style="--mh:${+s.height||420}px;--mf:${s.dark?'invert(.9) hue-rotate(180deg)':'none'}"><iframe src="${esc(src)}" title="${H(s.title)||'map'}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div></section>`},
 
  mascot:(s,id)=>{const num=(v,d,a,b)=>Math.min(Math.max(v===''||v==null||isNaN(+v)?d:+v,a),b),two=!!s.img2&&s.mode!=='stand';
-  const style=`--mh:${num(s.height,280,100,500)}px;--md:${num(s.speed,two?24:16,4,90)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,11,0,100)}%;--fy:${num(s.flashY,43,0,100)}%${two?`;--ps:${num(s.stopScale,140,60,220)/100}`:''}`;
+  const mh=num(s.height,280,100,500),style=`--mh:min(${mh}px,calc(${Math.round(mh*.62)}px + 10vw));--md:${num(s.speed,two?24:16,4,90)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,11,0,100)}%;--fy:${num(s.flashY,43,0,100)}%${two?`;--ps:${num(s.stopScale,140,60,220)/100}`:''}`;
   /* two pictures: run across, stop in the middle and shoot (img2), run on. One picture: walk there and back */
   const fl=s.flash!==false?'<span class="flash"></span>':'',run=esc(s.img||'img/mascot-run.png'),alt=H(s.alt);
   const one=s.mode==='stand'&&s.img2?esc(s.img2):run;
@@ -1119,7 +1148,7 @@ function render(){
  const ext=l=>/^https?:/.test(l||'')?' target="_blank" rel="noopener"':'';
  $('navList').innerHTML=shown.filter(id=>C.sections[id].nav&&L(C.sections[id].navLabel)).map(id=>`<li><a href="#${id}">${H(C.sections[id].navLabel)}</a></li>`).join('')
   +V(S.navLinks).map(l=>`<li><a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a></li>`).join('');
- $('footLinks').innerHTML=V(S.footerLinks).map(l=>`<a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a>`).join('');
+ $('footLinks').innerHTML=V(S.footerLinks).filter(l=>L(l.label)&&l.link).map(l=>`<a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a>`).join('');
  $('navList').querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
  $('headerCta').textContent=L(S.headerCta);$('headerCta').hidden=!L(S.headerCta);$('headerCta').href=S.headerCtaLink||'#contact';
  $('footLeft').textContent='© '+S.footerYear+' '+S.brand+(L(S.footerLeft)?' · '+L(S.footerLeft):'');$('footTag').textContent=L(S.footerTag);
@@ -1130,8 +1159,8 @@ function render(){
  /* floating WhatsApp: after the hero, hidden over the contact section */
  const fab=$('waFab');fab.hidden=!S.showWaFloating;fab.href=wa(L(S.waMessage));fab.setAttribute('aria-label',u('waAria'));$('waFabText').textContent=L(S.waFloating);
  if('IntersectionObserver' in window){
-  const seen={};const watch=['hero','contact'].map($).filter(Boolean);
-  const io=new IntersectionObserver(es=>{es.forEach(e=>seen[e.target.id]=e.isIntersecting);fab.classList.toggle('away',!!(seen.hero||seen.contact))},{threshold:.15});
+  const seen={};const watch=['hero','contact',...[...document.querySelectorAll('#top>section')].filter(x=>x.querySelector('form')).map(x=>x.id)].map($).filter(Boolean);
+  const io=new IntersectionObserver(es=>{es.forEach(e=>seen[e.target.id]=e.isIntersecting);fab.classList.toggle('away',Object.values(seen).some(Boolean))},{threshold:.15});
   watch.forEach(w=>io.observe(w));if(!$('hero'))fab.classList.remove('away');observers.push(io);
   /* light up the menu link of the section on screen */
   const links=[...$('navList').querySelectorAll('a')];
