@@ -302,7 +302,7 @@ function ping(b) {
 function badge() {
   const n = bookings.filter(b => b.status === 'new').length;
   document.querySelectorAll('.bk-badge').forEach(x => { x.textContent = n; x.hidden = !n; });
-  document.title = (n ? `(${n}) ` : '') + 'لوحة التحكم · Carrot Agency';
+  document.title = (n ? `(${n}) ` : '') + 'لوحة التحكم · Carrot Production';
 }
 function drawBookings() {
   const e = $('edit'); e.innerHTML = '';
@@ -343,7 +343,7 @@ function bookingCard(b) {
     </div>
     ${b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : ''}
     ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${Object.entries(b.extra).map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : ''}
-    <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Agency بخصوص طلب الحجز بتاعك')}">كلّمه على واتساب</a>
+    <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Production بخصوص طلب الحجز بتاعك')}">كلّمه على واتساب</a>
       ${can('bookings', 'manage') ? `<select aria-label="الحالة">${STATUS.map(s => `<option value="${s[0]}"${s[0] === b.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select>` : ''}
       ${can('bookings_delete') ? '<button class="b sm danger" type="button">امسح</button>' : ''}</div>
     ${can('bookings', 'manage') ? `<textarea placeholder="ملاحظات داخلية (العميل مش بيشوفها)" rows="2">${esc(b.notes || '')}</textarea>` : b.notes ? `<p class="bk-msg">📝 ${esc(b.notes)}</p>` : ''}
@@ -481,7 +481,7 @@ function shareLink(title, text, url, waText) {
 }
 const shareInvite = (email, token) => shareLink('ابعت الدعوة',
   `الدعوة اتعملت لـ <b dir="ltr">${esc(email)}</b>. ابعتله اللينك ده (شغال 7 أيام)، وهو يفتحه ويختار باسورد، ويدخل على طول بالصلاحيات اللي اخترتها.`,
-  link('invite', token), 'دعوة للوحة تحكم Carrot Agency (' + email + '): افتح اللينك واختار باسورد:');
+  link('invite', token), 'دعوة للوحة تحكم Carrot Production (' + email + '): افتح اللينك واختار باسورد:');
 
 /* ---------- team ---------- */
 async function drawTeam() {
@@ -503,7 +503,7 @@ async function drawTeam() {
       const pw = document.createElement('button'); pw.className = 'b sm'; pw.textContent = 'لينك باسورد جديد';
       pw.onclick = async () => {
         try { const r2 = await api('POST', '/team/admins/' + a.user_id + '/reset');
-          shareLink('لينك باسورد جديد', `ابعت اللينك ده لـ <b dir="ltr">${esc(a.email)}</b> (شغال 24 ساعة). يفتحه ويختار باسورد جديد.`, link('reset', r2.token), 'لينك تغيير باسورد لوحة تحكم Carrot Agency:'); }
+          shareLink('لينك باسورد جديد', `ابعت اللينك ده لـ <b dir="ltr">${esc(a.email)}</b> (شغال 24 ساعة). يفتحه ويختار باسورد جديد.`, link('reset', r2.token), 'لينك تغيير باسورد لوحة تحكم Carrot Production:'); }
         catch (err) { toast(fail(err, 'منفعش'), true); }
       };
       const del = document.createElement('button'); del.className = 'b sm danger'; del.textContent = 'شيله';

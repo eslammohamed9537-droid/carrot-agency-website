@@ -4,14 +4,14 @@ window.CONTENT = {
  "site": {
   "gaId": "",
   "logo": "img/logo-mark.png",
-  "brand": "Carrot Agency",
+  "brand": "Carrot Production",
   "email": "carrotagency07@gmail.com",
   "phone": "01043996734",
   "title": {
-   "ar": "Carrot Agency | استيديو بودكاست وبروداكشن في القاهرة",
-   "en": "Carrot Agency | Podcast & production studio in Cairo"
+   "ar": "Carrot Production | استيديو بودكاست وبروداكشن في القاهرة",
+   "en": "Carrot Production | Podcast & production studio in Cairo"
   },
-  "domain": "",
+  "domain": "https://carrot-production.com",
   "address": {
    "ar": "النزهة - جسر السويس - أمام المطار",
    "en": "El Nozha, Gesr El Suez, opposite the airport, Cairo"
@@ -58,8 +58,8 @@ window.CONTENT = {
   },
   "instagram": "https://www.instagram.com/carrot_agency1",
   "waMessage": {
-   "ar": "أهلاً، عايز أحجز جلسة تصوير في Carrot Agency",
-   "en": "Hi, I would like to book a shoot at Carrot Agency"
+   "ar": "أهلاً، عايز أحجز جلسة تصوير في Carrot Production",
+   "en": "Hi, I would like to book a shoot at Carrot Production"
   },
   "footerLeft": {
    "ar": "Digital Marketing",
@@ -71,8 +71,8 @@ window.CONTENT = {
    "en": "Book on WhatsApp"
   },
   "description": {
-   "ar": "Carrot Agency: استيديو بودكاست وبروداكشن وديجيتال ماركتنج في القاهرة. 14 لوكيشن في 5 غرف.",
-   "en": "Carrot Agency: podcast, production and digital marketing studio in Cairo. 14 locations across 5 rooms."
+   "ar": "Carrot Production: استيديو بودكاست وبروداكشن وديجيتال ماركتنج في القاهرة. 14 لوكيشن في 5 غرف.",
+   "en": "Carrot Production: podcast, production and digital marketing studio in Cairo. 14 locations across 5 rooms."
   },
   "footerLinks": [
    {

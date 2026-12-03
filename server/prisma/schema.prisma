@@ -1,4 +1,4 @@
-// Carrot Agency backend data. Same model as the old Supabase version:
+// Carrot Production backend data. Same model as the old Supabase version:
 // owners and members with per-area permissions, one content row, versions, bookings.
 
 generator client {

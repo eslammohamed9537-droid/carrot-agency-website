@@ -2,7 +2,7 @@
   "name": "carrot-api",
   "version": "1.0.0",
   "private": true,
-  "description": "NestJS backend for the Carrot Agency site: content, team permissions, bookings, media.",
+  "description": "NestJS backend for the Carrot Production site: content, team permissions, bookings, media.",
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",

@@ -1,6 +1,6 @@
-# Carrot Agency website
+# Carrot Production website
 
-Landing page for **Carrot Agency**: a podcast and production studio in Cairo (El Nozha, Gesr El Suez, opposite the airport) that also does digital marketing. Clients are brands, content creators and companies of every kind. It is **not** a teachers' studio.
+Landing page for **Carrot Production** (renamed from Carrot Agency on 2026-12-03; the email carrotagency07@gmail.com, the Instagram handle carrot_agency1 and the Google Maps search for "Carrot Agency" keep the old name because those accounts and the map listing still use it): a podcast and production studio in Cairo (El Nozha, Gesr El Suez, opposite the airport) that also does digital marketing. Clients are brands, content creators and companies of every kind. It is **not** a teachers' studio.
 
 Static site, no build step and no dependencies:
 - `content.js`: **all** editable content (texts in Arabic and English, prices, rooms, images, videos, links, section order and visibility) as `window.CONTENT = {...}`.
