@@ -70,8 +70,8 @@ window.CONTENT = {
    "en": "Book on WhatsApp"
   },
   "description": {
-   "ar": "Carrot Production: استيديو بودكاست وبروداكشن وديجيتال ماركتنج في القاهرة. 14 لوكيشن في 5 غرف.",
-   "en": "Carrot Production: podcast, production and digital marketing studio in Cairo. 14 locations across 5 rooms."
+   "ar": "Carrot Production: استيديو بودكاست وبروداكشن وديجيتال ماركتنج في القاهرة. 22 لوكيشن في 5 غرف.",
+   "en": "Carrot Production: podcast, production and digital marketing studio in Cairo. 22 locations across 5 rooms."
   },
   "footerLinks": [
    {
@@ -156,8 +156,8 @@ window.CONTENT = {
     },
     {
      "a": {
-      "ar": "في Master Reel تقدر تبدّل براحتك بين الـ 14 لوكيشن. وفي Hook Reel بنختارلك الديكور اللي يناسب المحتوى بتاعك.",
-      "en": "With Master Reel you can switch freely between all 14 locations. With Hook Reel we pick the set that suits your content."
+      "ar": "في Master Reel تقدر تبدّل براحتك بين الـ 22 لوكيشن. وفي Hook Reel بنختارلك الديكور اللي يناسب المحتوى بتاعك.",
+      "en": "With Master Reel you can switch freely between all 22 locations. With Hook Reel we pick the set that suits your content."
      },
      "q": {
       "ar": "ينفع أصوّر في أكتر من لوكيشن؟",
@@ -230,8 +230,8 @@ window.CONTENT = {
     "en": "See our work"
    },
    "lead": {
-    "ar": "بودكاست، إنترفيو، ريلز أو إعلان. 14 لوكيشن في 5 غرف جاهزة بالإضاءة والكاميرات والمايكات، وفريق بروداكشن يمسك الشغل من الفكرة لحد ما تڤيرال.",
-    "en": "Podcasts, interviews, reels or ads. 14 ready-to-shoot locations across 5 rooms with lights, cameras and mics, and a production team that takes your project from idea to go viral."
+    "ar": "بودكاست، إنترفيو، ريلز أو إعلان. 22 لوكيشن في 5 غرف جاهزة بالإضاءة والكاميرات والمايكات، وفريق بروداكشن يمسك الشغل من الفكرة لحد ما تڤيرال.",
+    "en": "Podcasts, interviews, reels or ads. 22 ready-to-shoot locations across 5 rooms with lights, cameras and mics, and a production team that takes your project from idea to go viral."
    },
    "shots": [
     {
@@ -898,8 +898,8 @@ window.CONTENT = {
     "hideTitle": false
    },
    "title": {
-    "ar": "14 لوكيشن في 5 غرف",
-    "en": "14 locations in 5 rooms"
+    "ar": "22 لوكيشن في 5 غرف",
+    "en": "22 locations in 5 rooms"
    },
    "eyebrow": {
     "ar": "اللوكيشنز",
@@ -1013,8 +1013,8 @@ window.CONTENT = {
         {
          "no": false,
          "text": {
-          "ar": "ديكور مناسب للمحتوى من 14 لوكيشن",
-          "en": "A set matched to your content from 14 locations"
+          "ar": "ديكور مناسب للمحتوى من 22 لوكيشن",
+          "en": "A set matched to your content from 22 locations"
          }
         },
         {
@@ -1066,8 +1066,8 @@ window.CONTENT = {
         {
          "no": false,
          "text": {
-          "ar": "تبديل ديكور براحتك من 14 لوكيشن",
-          "en": "Switch freely between 14 locations"
+          "ar": "تبديل ديكور براحتك من 22 لوكيشن",
+          "en": "Switch freely between 22 locations"
          }
         },
         {
@@ -1747,8 +1747,8 @@ window.CONTENT = {
     {
      "icon": "camera",
      "text": {
-      "ar": "ريلز وإعلانات وفيديوهات لبراندك في 14 لوكيشن، ومعاها مونتاج وكابشن وجرافيكس.",
-      "en": "Reels, ads and brand videos across 14 locations, with editing, captions and graphics."
+      "ar": "ريلز وإعلانات وفيديوهات لبراندك في 22 لوكيشن، ومعاها مونتاج وكابشن وجرافيكس.",
+      "en": "Reels, ads and brand videos across 22 locations, with editing, captions and graphics."
      },
      "title": {
       "ar": "بروداكشن",
