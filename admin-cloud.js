@@ -290,7 +290,7 @@ async function startBookings() {
   bookingStream = new EventSource(BK.api + '/bookings/stream', { withCredentials: true });
   bookingStream.onmessage = ev => {
     let p; try { p = JSON.parse(ev.data); } catch (e) { return; }
-    if (p.type === 'insert') { if (!bookings.some(b => b.id === p.row.id)) { bookings.unshift(p.row); toast('🔔 طلب حجز جديد من ' + p.row.name); ping(p.row); } }
+    if (p.type === 'insert') { if (!bookings.some(b => b.id === p.row.id)) { bookings.unshift(p.row); toast((isAgency(p.row) ? '🔔 طلب إيجنسي جديد من ' : '🔔 طلب حجز جديد من ') + p.row.name); ping(p.row); } }
     else if (p.type === 'update') { const i = bookings.findIndex(b => b.id === p.row.id); if (i >= 0) bookings[i] = p.row; }
     else if (p.type === 'delete') bookings = bookings.filter(b => b.id !== p.id);
     badge(); if (current === 'bookings' && !document.activeElement.closest?.('.bk')) drawBookings();
@@ -304,16 +304,27 @@ function badge() {
   document.querySelectorAll('.bk-badge').forEach(x => { x.textContent = n; x.hidden = !n; });
   document.title = (n ? `(${n}) ` : '') + 'لوحة التحكم · Carrot Production';
 }
+/* requests from the agencies page carry this service name (submit() in agencies.html) */
+const isAgency = b => /^عضوية إيجنسي/.test(b.service || '');
+const EXTRA_ORDER = ['الإيجنسي', 'المنصب', 'المدينة', 'المنطقة', 'حجم الفريق', 'عدد العملاء', 'المجال', 'هيصوّر', 'أيام التصوير في الشهر', 'عايز يبدأ', 'الإيميل', 'اللينك', 'قائمة الانتظار'];
+const extraOf = b => Object.entries(b.extra || {}).sort((a, c) => isAgency(b) ? EXTRA_ORDER.indexOf(a[0]) - EXTRA_ORDER.indexOf(c[0]) : 0);
+let bookingKind = 'all';
+const ofKind = b => bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency');
 function drawBookings() {
   const e = $('edit'); e.innerHTML = '';
   const h = document.createElement('h2'); h.textContent = 'الحجوزات'; e.appendChild(h);
   if (CLOUD && !can('bookings')) { e.insertAdjacentHTML('beforeend', '<div class="banner">مش عندك صلاحية تشوف الحجوزات.</div>'); return; }
   if (!CLOUD) { const p = document.createElement('div'); p.className = 'banner'; p.textContent = 'الحجوزات بتشتغل لما الموقع يكون على السيرفر (الباك إند). لحد كده فورم الحجز في الموقع بيبعت الطلب على واتساب.'; e.appendChild(p); return; }
-  const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'الطلبات اللي جاية من فورم الحجز في الموقع. بتظهر هنا لحظة ما تتبعت.'; e.appendChild(p);
+  const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'الطلبات اللي جاية من فورم الحجز في الموقع ومن صفحة الإيجنسيز. بتظهر هنا لحظة ما تتبعت.'; e.appendChild(p);
   const tools = document.createElement('div'); tools.className = 'bk-tools';
+  const kinds = document.createElement('div'); kinds.className = 'choice';
+  [['all', 'كل الطلبات'], ['booking', 'حجوزات'], ['agency', 'إيجنسيز']].forEach(([k, n]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = `${n} (${bookings.filter(x => k === 'all' || isAgency(x) === (k === 'agency')).length})`; b.setAttribute('aria-pressed', String(bookingKind === k));
+    b.onclick = () => { bookingKind = k; drawBookings(); }; kinds.appendChild(b);
+  });
   const seg = document.createElement('div'); seg.className = 'choice';
   [['all', 'الكل'], ...STATUS.map(s => [s[0], s[1]])].forEach(([k, n]) => {
-    const c = k === 'all' ? bookings.length : bookings.filter(b => b.status === k).length;
+    const c = bookings.filter(b => ofKind(b) && (k === 'all' || b.status === k)).length;
     const b = document.createElement('button'); b.type = 'button'; b.textContent = `${n} (${c})`; b.setAttribute('aria-pressed', String(bookingFilter === k));
     b.onclick = () => { bookingFilter = k; drawBookings(); }; seg.appendChild(b);
   });
@@ -323,10 +334,10 @@ function drawBookings() {
   const nt = document.createElement('button'); nt.className = 'b sm'; nt.textContent = 'إشعارات المتصفح';
   nt.hidden = !('Notification' in window) || Notification.permission === 'granted';
   nt.onclick = async () => { const r = await Notification.requestPermission(); if (r === 'granted') { nt.hidden = true; toast('هيوصلك إشعار مع كل طلب جديد طول ما الداشبورد مفتوحة.'); } };
-  tools.append(seg, q, csv, nt); e.appendChild(tools);
+  tools.append(kinds, seg, q, csv, nt); e.appendChild(tools);
 
   const s = bookingSearch.trim().toLowerCase();
-  const list = bookings.filter(b => (bookingFilter === 'all' || b.status === bookingFilter) && (!s || (b.name + ' ' + b.phone).toLowerCase().includes(s)));
+  const list = bookings.filter(b => ofKind(b) && (bookingFilter === 'all' || b.status === bookingFilter) && (!s || (b.name + ' ' + b.phone + ' ' + (b.extra?.['الإيجنسي'] || '')).toLowerCase().includes(s)));
   if (!list.length) { const em = document.createElement('div'); em.className = 'empty'; em.textContent = bookings.length ? 'مفيش طلبات هنا.' : 'لسه مفيش طلبات حجز.'; e.appendChild(em); return; }
   list.forEach(b => e.appendChild(bookingCard(b)));
 }
@@ -334,7 +345,7 @@ function bookingCard(b) {
   const d = document.createElement('article'); d.className = 'bk st-' + b.status;
   const phone = String(b.phone || ''), waNum = phone.replace(/\D/g, '').replace(/^0/, '20');
   const st = STATUS.find(x => x[0] === b.status) || STATUS[0];
-  d.innerHTML = `<header><b>${esc(b.name)}</b><span class="pill" style="--c:${st[2]}">${esc(st[1])}</span><time>${esc(new Date(b.created_at).toLocaleString('ar-EG'))}</time></header>
+  d.innerHTML = `<header><b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><span class="pill" style="--c:${st[2]}">${esc(st[1])}</span><time>${esc(new Date(b.created_at).toLocaleString('ar-EG'))}</time></header>
     <div class="bk-grid">
       <span><small>الموبايل</small><a href="tel:${esc(phone)}" dir="ltr">${esc(phone)}</a></span>
       ${b.service ? `<span><small>الخدمة</small>${esc(b.service)}</span>` : ''}
@@ -342,8 +353,8 @@ function bookingCard(b) {
       ${b.preferred_date || b.preferred_time ? `<span><small>الميعاد</small>${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' · '))}</span>` : ''}
     </div>
     ${b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : ''}
-    ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${Object.entries(b.extra).map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : ''}
-    <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Production بخصوص طلب الحجز بتاعك')}">كلّمه على واتساب</a>
+    ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${extraOf(b).map(([k, v]) => `<span><small>${esc(k)}</small>${k === 'اللينك' && /^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v)}</span>`).join('')}</div>` : ''}
+    <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Production بخصوص ' + (isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك'))}">كلّمه على واتساب</a>
       ${can('bookings', 'manage') ? `<select aria-label="الحالة">${STATUS.map(s => `<option value="${s[0]}"${s[0] === b.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select>` : ''}
       ${can('bookings_delete') ? '<button class="b sm danger" type="button">امسح</button>' : ''}</div>
     ${can('bookings', 'manage') ? `<textarea placeholder="ملاحظات داخلية (العميل مش بيشوفها)" rows="2">${esc(b.notes || '')}</textarea>` : b.notes ? `<p class="bk-msg">📝 ${esc(b.notes)}</p>` : ''}
@@ -364,7 +375,7 @@ function bookingCard(b) {
 function exportCsv() {
   const cols = [['created_at', 'التاريخ'], ['name', 'الاسم'], ['phone', 'الموبايل'], ['service', 'الخدمة'], ['location', 'اللوكيشن'], ['preferred_date', 'اليوم'], ['preferred_time', 'الوقت'], ['message', 'الرسالة'], ['extra', 'أسئلة زيادة'], ['status', 'الحالة'], ['notes', 'ملاحظات']];
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const rows = [cols.map(c => q(c[1])).join(',')].concat(bookings.map(b => cols.map(([k]) => q(k === 'extra' ? Object.entries(b.extra || {}).map(([a, v]) => a + ': ' + v).join(' | ') : k === 'status' ? statusName(b[k]) : k === 'created_at' ? new Date(b[k]).toLocaleString('ar-EG') : b[k])).join(',')));
+  const rows = [cols.map(c => q(c[1])).join(',')].concat(bookings.map(b => cols.map(([k]) => q(k === 'extra' ? extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ') : k === 'status' ? statusName(b[k]) : k === 'created_at' ? new Date(b[k]).toLocaleString('ar-EG') : b[k])).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = 'carrot-bookings-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }

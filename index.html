@@ -1146,9 +1146,12 @@ function render(){
  if(S.favicon)document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]').forEach(l=>l.href=S.favicon);
  $('brandName').textContent=S.brand;$('logoImg').src=$('footLogo').src=S.logo;$('nav').setAttribute('aria-label',u('menu'));menuBtn.setAttribute('aria-label',u('menu'));
  const ext=l=>/^https?:/.test(l||'')?' target="_blank" rel="noopener"':'';
+ /* the agencies page (agencies.html); shown until the owner turns it off in its dashboard panel */
+ const AG=S.agencies||{},agHref=CLOUD?'agencies':'agencies.html',agName=H(AG.navLabel)||(LANG==='en'?'For agencies':'للإيجنسيز');
  $('navList').innerHTML=shown.filter(id=>C.sections[id].nav&&L(C.sections[id].navLabel)).map(id=>`<li><a href="#${id}">${H(C.sections[id].navLabel)}</a></li>`).join('')
+  +(AG.navShow!==false&&AG.show!==false?`<li><a href="${agHref}">${agName}</a></li>`:'')
   +V(S.navLinks).map(l=>`<li><a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a></li>`).join('');
- $('footLinks').innerHTML=V(S.footerLinks).filter(l=>L(l.label)&&l.link).map(l=>`<a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a>`).join('');
+ $('footLinks').innerHTML=(AG.footShow!==false&&AG.show!==false?`<a href="${agHref}">${agName}</a>`:'')+V(S.footerLinks).filter(l=>L(l.label)&&l.link).map(l=>`<a href="${esc(l.link)}"${ext(l.link)}>${H(l.label)}</a>`).join('');
  $('navList').querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
  $('headerCta').textContent=L(S.headerCta);$('headerCta').hidden=!L(S.headerCta);$('headerCta').href=S.headerCtaLink||'#contact';
  $('footLeft').textContent='© '+S.footerYear+' '+S.brand+(L(S.footerLeft)?' · '+L(S.footerLeft):'');$('footTag').textContent=L(S.footerTag);

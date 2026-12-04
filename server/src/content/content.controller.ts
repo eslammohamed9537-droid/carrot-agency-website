@@ -54,6 +54,18 @@ export class PageController {
     res.set('Cache-Control', 'no-cache').type('html').send(c ? withSeo(html, c, origin(req)) : html);
   }
 
+  /* the studio membership page for marketing agencies (C.site.agencies over the first version in agencies.js) */
+  @Get(['agencies', 'agencies.html'])
+  async agencies(@Req() req: Request, @Res() res: Response) {
+    const c = await this.content.forPage(), site = (p: string) => fs.readFileSync(path.join(CONFIG.siteDir, p), 'utf8');
+    if (req.path.endsWith('/')) return res.redirect(301, '/agencies'); /* the page's links are relative */
+    const js = site('agencies.js'), A = { ...JSON.parse(js.slice(js.indexOf('{'), js.lastIndexOf('}') + 1)), ...c?.site?.agencies };
+    res.set('Cache-Control', 'no-cache');
+    if (A.show === false && req.query.preview === undefined) return res.redirect(302, '/');
+    const html = site('agencies.html');
+    res.type('html').send(c ? withSeo(html, c, origin(req), { path: 'agencies', title: A.pageTitle, description: A.description, image: A.ogImage }) : html);
+  }
+
   /* the page loads content.js with a <script> tag; here it comes from the database */
   @Get('content.js')
   async contentJs(@Res() res: Response) {

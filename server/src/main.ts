@@ -41,7 +41,7 @@ async function main() {
     });
   }
   app.use('/robots.txt', (_req: express.Request, res: express.Response) => res.sendFile(site('robots.txt')));
-  for (const f of ['ui.js', 'video.js']) app.use('/' + f, (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site(f)));
+  for (const f of ['ui.js', 'video.js', 'agencies.js']) app.use('/' + f, (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site(f)));
 
   app.enableShutdownHooks();
   await app.listen(CONFIG.port, '0.0.0.0');

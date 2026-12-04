@@ -283,6 +283,7 @@ details.group>summary small{color:var(--muted);font:400 12px var(--body)}
 <input type="file" id="importIn" accept=".js,.json" hidden>
 
 <script src="ui.js"></script>
+<script src="agencies.js"></script>
 <script src="video.js"></script>
 <script src="config.js"></script>
 <!-- content.js with a fresh address each time, so the browser never shows an old copy after a save -->
@@ -307,8 +308,9 @@ const openItems=new Set();            /* expanded list items, by path */
 const DRAFT='carrot-admin-draft'+((window.CARROT_BACKEND||{}).api?'-cloud':'');
 
 /* ---------- sections and their forms ---------- */
-const NAMES={popup:'نافذة العرض',mascot:'شخصية متحركة',ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
+const NAMES={agencies:'صفحة الإيجنسيز',popup:'نافذة العرض',mascot:'شخصية متحركة',ui:'كلمات الواجهة',announce:'شريط العروض',bookings:'الحجوزات',team:'الفريق',booking:'فورم حجز',theme:'التصميم والألوان',stats:'أرقام',gallery:'معرض صور',video:'فيديو',logos:'شعارات العملاء',cta:'بانر دعوة',quotes:'آراء مكتوبة',map:'خريطة',html:'كود حر',site:'بيانات عامة',hero:'الواجهة (الهيرو)',services:'الخدمات',work:'البورتفوليو',rooms:'اللوكيشنز',reviews:'آراء العملاء',prices:'الأسعار',faq:'الأسئلة الشائعة',contact:'التواصل',block:'قسم نص وصورة'};
 const HINTS={
+ agencies:'صفحة لوحدها لعضوية الاستوديو، تبعت لينكها للإيجنسيز أو تعمل عليه إعلان. الطلبات بتوصلك في "الحجوزات".',
  popup:'نافذة بتطلع للزائر وهو فاتح الموقع: عرض، خصم، أو أي إعلان. إنت بتتحكم في كلامها وصورتها وزرارها، إمتى تظهر وكام مرة، وشكلها. وإنت فاتح القسم ده بتشوفها في المعاينة على طول.',
  mascot:'الشخصية بتمشي بعرض الشاشة وترجع، وبتهز مع كل خطوة، والكاميرا بتعمل فلاش. تقدر تغيّر الصورة (PNG من غير خلفية أحسن) وتظبط مكان الفلاش على عدسة الكاميرا.',
  ui:'كل كلمة ثابتة في الموقع: أسامي خانات الفورم، رسايل الأخطاء، وحدات العدّاد، زراير زي "انسخ الرقم". اللي تسيبه فاضي بيفضل على الكلام الأصلي (مكتوب باهت جوه الخانة).',
@@ -430,6 +432,109 @@ const SCHEMA={
   {k:'bg',t:'color',l:'لون الشريط'},{k:'color',t:'color',l:'لون الكلام'},
   {k:'shine',t:'bool',l:'لمعة بتعدّي على الشريط',s:'تلفت النظر للعرض'},
   {k:'dismiss',t:'bool',l:'الزائر يقدر يقفله (×)'}
+ ],
+ agencies:[
+  {k:'show',t:'bool',l:'الصفحة شغالة',s:'لو قفلتها، اللي يفتح اللينك بيروح للموقع الرئيسي'},
+  {k:'navShow',t:'bool',l:'لينك الصفحة في القايمة اللي فوق'},
+  {k:'footShow',t:'bool',l:'لينك الصفحة في الفوتر'},
+  {k:'navLabel',t:'text',l:'اسم اللينك'},
+  {g:'المقاعد والميعاد'},
+  {k:'seatsTaken',t:'num',l:'كام مقعد اتاخد',s:'غيّره كل ما إيجنسي تاخد مقعد. لما كله يتملي، الزرار بيبقى "قائمة الانتظار"'},
+  {k:'seatsTotal',t:'num',l:'عدد المقاعد كلها'},
+  {k:'until',t:'date',l:'آخر يوم للتسجيل',s:'عليه العدّاد. سيبه فاضي عشان تخفيه'},
+  {k:'untilTime',t:'time',l:'الساعة كام',when:o=>!!o.until},
+  {k:'regText',t:'text',l:'الكلام جنب العدّاد',when:o=>!!o.until},
+  {g:'أول الصفحة'},
+  {k:'h1a',t:'text',l:'العنوان: السطر الأول'},
+  {k:'h1b',t:'text',l:'العنوان: السطر البرتقالي'},
+  {k:'lead',t:'area',l:'الكلام تحت العنوان'},
+  {k:'cta',t:'text',l:'زرار التقديم'},
+  {k:'ctaWait',t:'text',l:'الزرار لما المقاعد تخلص'},
+  {k:'visitBtn',t:'text',l:'زرار الزيارة المجانية',s:'بيفتح واتساب. سيبه فاضي عشان تخفيه'},
+  {k:'visitMsg',t:'text',l:'رسالة الواتساب الجاهزة للزيارة'},
+  {k:'photos',t:'list',l:'الصور (أول 5)',s:'أول صورة هي الكبيرة',title:o=>L(o.alt)||o.img,thumb:o=>o.img,make:()=>({img:'',alt:T()}),of:[{k:'img',t:'img',l:'الصورة'},{k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة'}]},
+  {k:'photoCaption',t:'text',l:'الكلام على الصورة الكبيرة'},
+  {k:'tileNum',t:'str',l:'الرقم في المربع البرتقالي'},
+  {k:'tileText',t:'text',l:'الكلام تحت الرقم'},
+  {g:'قسم المقاعد'},
+  {k:'seatsTitle',t:'text',l:'العنوان'},
+  {k:'seatsLabel',t:'text',l:'الكلام جنب العدد'},
+  {k:'seatsNote',t:'text',l:'الملحوظة'},
+  {g:'العرض والسعر'},
+  {k:'offerTitle',t:'text',l:'العنوان'},
+  {k:'offerQ',t:'area',l:'الكلام فوق الكارت'},
+  {k:'cardShow',t:'bool',l:'كارت العضوية البرتقالي'},
+  {k:'wasPrice',t:'str',l:'الرقم المشطوب',dir:'ltr'},
+  {k:'wasUnit',t:'text',l:'العملة جنبه'},
+  {k:'nowPrice',t:'str',l:'السعر الكبير',dir:'ltr'},
+  {k:'nowUnit',t:'text',l:'الكلام جنب السعر'},
+  {k:'offerBadge',t:'text',l:'كبسولة الخصم'},
+  {k:'offerWarn',t:'text',l:'تنبيه مدة الخصم'},
+  {k:'dayNum',t:'str',l:'السعر في اليوم',s:'سيبه فاضي عشان تخفيه'},
+  {k:'dayText',t:'text',l:'الكلام جنبه'},
+  {k:'dayJoke',t:'text',l:'السطر الصغير تحته'},
+  {g:'العضويات'},
+  {k:'tiersTitle',t:'text',l:'العنوان'},
+  {k:'tiers',t:'list',l:'العضويات',title:o=>o.name+(o.price?' · '+o.price:''),make:()=>({name:'',look:'orange',items:[],old:'',price:'',unit:T('جنيه / شهر','EGP / month'),badge:T(),warn:T()}),of:[{k:'name',t:'str',l:'الاسم'},{k:'look',t:'choice',l:'اللون',opts:[['silver','فضي'],['gold','دهبي'],['orange','برتقالي']],set:v=>v},{k:'price',t:'str',l:'السعر',dir:'ltr'},{k:'old',t:'str',l:'السعر القديم',s:'اختياري، بيبان مشطوب',dir:'ltr'},{k:'unit',t:'text',l:'الكلام جنب السعر'},{k:'badge',t:'text',l:'كبسولة الخصم'},{k:'warn',t:'text',l:'تنبيه مدة الخصم'},{k:'items',t:'plist',l:'فيها إيه',item:'text',make:()=>T()}]},
+  {k:'perks',t:'plist',l:'المميزات تحت العضويات',item:'text',make:()=>T()},
+  {g:'الزيارة المجانية'},
+  {k:'visitTitle',t:'text',l:'العنوان'},
+  {k:'visitText',t:'area',l:'الكلام'},
+  {k:'visitBtn2',t:'text',l:'الزرار'},
+  {k:'visitNote',t:'text',l:'السطر الصغير'},
+  {g:'الفورم'},
+  {k:'formTitle',t:'text',l:'العنوان'},
+  {k:'formSub',t:'text',l:'الكلام تحته'},
+  {k:'formNote',t:'text',l:'الملحوظة تحت الزرار'},
+  {k:'doneTitle',t:'text',l:'العنوان بعد الإرسال',s:'{name} بيتبدل باسم العميل'},
+  {k:'doneText',t:'area',l:'الكلام بعد الإرسال',s:'{agency} اسم الإيجنسي و {phone} رقمه'},
+  {k:'niches',t:'plist',l:'المجالات',item:'text',make:()=>T()},
+  {k:'types',t:'plist',l:'أنواع التصوير',item:'text',make:()=>T()},
+  {k:'cities',t:'plist',l:'المدن',item:'text',make:()=>T()},
+  {k:'teamOptions',t:'plist',l:'حجم الفريق',item:'text',make:()=>T()},
+  {k:'clientOptions',t:'plist',l:'عدد العملاء',item:'text',make:()=>T()},
+  {k:'daysOptions',t:'plist',l:'أيام التصوير',item:'text',make:()=>T()},
+  {k:'startOptions',t:'plist',l:'هيبدأ إمتى',item:'text',make:()=>T()},
+  {g:'أسامي خانات الفورم',adv:true},
+  {k:'w_step1',t:'text',l:'الجزء الأول'},
+  {k:'w_step2',t:'text',l:'الجزء التاني'},
+  {k:'w_step3',t:'text',l:'الجزء التالت'},
+  {k:'w_agency',t:'text',l:'اسم الإيجنسي'},
+  {k:'w_city',t:'text',l:'المدينة'},
+  {k:'w_area',t:'text',l:'المنطقة'},
+  {k:'w_areaPh',t:'text',l:'المنطقة: المثال الباهت'},
+  {k:'w_team',t:'text',l:'حجم الفريق'},
+  {k:'w_clients',t:'text',l:'عدد العملاء'},
+  {k:'w_niche',t:'text',l:'المجال'},
+  {k:'w_other',t:'text',l:'اختيار "غير كده"'},
+  {k:'w_otherPh',t:'text',l:'خانة المجال التاني'},
+  {k:'w_link',t:'text',l:'اللينك'},
+  {k:'w_name',t:'text',l:'الاسم'},
+  {k:'w_role',t:'text',l:'المنصب'},
+  {k:'w_rolePh',t:'text',l:'المنصب: المثال الباهت'},
+  {k:'w_phone',t:'text',l:'الموبايل'},
+  {k:'w_email',t:'text',l:'الإيميل'},
+  {k:'w_tier',t:'text',l:'العضوية'},
+  {k:'w_unsure',t:'text',l:'اختيار "مش متأكد"'},
+  {k:'w_days',t:'text',l:'أيام التصوير'},
+  {k:'w_start',t:'text',l:'ميعاد البداية'},
+  {k:'w_why',t:'text',l:'سؤال ليه تستاهل مقعد'},
+  {k:'w_whyPh',t:'text',l:'السؤال: المثال الباهت'},
+  {k:'w_choose',t:'text',l:'كلمة "اختار"'},
+  {k:'w_missing',t:'text',l:'رسالة الخانات الناقصة'},
+  {g:'الأسئلة'},
+  {k:'faqTitle',t:'text',l:'العنوان'},
+  {k:'faq',t:'list',l:'الأسئلة',title:o=>L(o.q),make:()=>({q:T(),a:T()}),of:[{k:'q',t:'text',l:'السؤال'},{k:'a',t:'area',l:'الإجابة',s:'لو كل سطر مكتوب "كاميرات: كذا" بتظهر كجدول'}]},
+  {g:'آخر الصفحة'},
+  {k:'contactTitle',t:'text',l:'عنوان التواصل',s:'الرقم والعنوان واللينكات نفسهم من "بيانات عامة"'},
+  {k:'footer',t:'text',l:'الفوتر'},
+  {g:'الشكل'},
+  {k:'mode',t:'choice',l:'ألوان الصفحة',opts:[['auto','حسب جهاز الزائر'],['dark','غامق'],['light','فاتح']],set:v=>v},
+  {k:'accent',t:'color',l:'اللون الأساسي',s:'فاضي = البرتقالي'},
+  {g:'جوجل ومشاركة اللينك',adv:true},
+  {k:'pageTitle',t:'text',l:'عنوان الصفحة في جوجل'},
+  {k:'description',t:'area',l:'الوصف'},
+  {k:'ogImage',t:'img',l:'صورة مشاركة اللينك',s:'1200 × 630'}
  ],
  popup:[
   {k:'show',t:'bool',l:'اعرض النافذة للزوار',s:'وإنت فاتح القسم ده بتشوفها في المعاينة حتى لو مخفية'},
@@ -654,9 +759,11 @@ const L=o=>o==null?'':typeof o==='string'?o:(o.ar||o.en||'');
 /* a ready example the first time the popup panel is opened (hidden until the owner ticks "show") */
 const newPopup=()=>({show:false,tag:T('🔥 عرض خاص','🔥 Special offer'),title:T('خصم على أول حجز','A discount on your first booking'),text:T('احجز حلقتك الأولى معانا النهارده واستفيد بالعرض.','Book your first episode with us today and get the offer.'),
  btnText:T('احجز العرض على واتساب','Book on WhatsApp'),link:'whatsapp',laterText:T('مش دلوقتي','Not now'),closeX:true,outside:true,trigger:'load',delay:3,freq:'always',position:'center',size:'m',anim:'zoom'});
-const PANELS=['site','announce','popup','ui','theme','bookings','team'];
+/* the agencies page starts from agencies.js; keys the owner never saved are filled from there */
+const agObj=()=>{const a=C.site.agencies=C.site.agencies||{},d=window.AGENCIES_DEFAULT||{};Object.keys(d).forEach(k=>{if(!(k in a))a[k]=clone(d[k])});return a};
+const PANELS=['site','agencies','announce','popup','ui','theme','bookings','team'];
 const typeOf=id=>PANELS.includes(id)?id:(C.sections[id].type||id);
-const objOf=id=>id==='site'?C.site:id==='ui'?(C.ui=C.ui||{}):id==='announce'?(C.site.announce=C.site.announce||{}):id==='popup'?(C.site.popup=C.site.popup||newPopup()):id==='theme'?(C.theme=C.theme||{}):C.sections[id];
+const objOf=id=>id==='site'?C.site:id==='agencies'?agObj():id==='ui'?(C.ui=C.ui||{}):id==='announce'?(C.site.announce=C.site.announce||{}):id==='popup'?(C.site.popup=C.site.popup||newPopup()):id==='theme'?(C.theme=C.theme||{}):C.sections[id];
 const nameOf=id=>{const t=typeOf(id);if(MULTI.includes(t)&&id!==t)return L(C.sections[id].title)||NAMES[t];return NAMES[t]||id};
 
 /* ---------- change tracking, undo, draft ---------- */
@@ -678,8 +785,11 @@ function undo(){
 }
 /* opening a panel can add empty fields (an empty list, empty text); those are not changes */
 const canon=o=>{if(Array.isArray(o))return o.map(canon);if(o&&typeof o==='object'){const r={};Object.keys(o).forEach(k=>{const v=canon(o[k]);if(v===''||v==null||(Array.isArray(v)&&!v.length)||(v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length))return;r[k]=v});return r}return o};
+/* opening the agencies panel copies its first version in; that is not a change either */
+const agSame=JSON.stringify(canon(window.AGENCIES_DEFAULT||{}));
+const canonC=c=>{const r=canon(c);if(r.site&&r.site.agencies&&JSON.stringify(r.site.agencies)===agSame)delete r.site.agencies;return r};
 let savedCanon=null,savedFor=null;
-const dirty=()=>{if(JSON.stringify(C)===saved)return false;if(savedFor!==saved){savedFor=saved;savedCanon=saved?JSON.stringify(canon(JSON.parse(saved))):''}return JSON.stringify(canon(C))!==savedCanon};
+const dirty=()=>{if(JSON.stringify(C)===saved)return false;if(savedFor!==saved){savedFor=saved;savedCanon=saved?JSON.stringify(canonC(JSON.parse(saved))):''}return JSON.stringify(canonC(C))!==savedCanon};
 function updateStatus(){
  const d=dirty(),st=$('status');
  st.className='status'+(d?' dirty':dir?' ok':'');
@@ -717,7 +827,7 @@ function drawSide(){
  };
  if(can('bookings'))row('bookings',false);if(!CLOUD||(me&&me.role==='owner'))row('team',false);
  const hh=document.createElement('h2');hh.textContent='الموقع';s.appendChild(hh);
- if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('popup',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
+ if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('popup',false);if(can('site'))row('agencies',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
  const h=document.createElement('h2');h.textContent='أقسام الصفحة بالترتيب';s.appendChild(h);
  C.order.forEach(id=>{if(C.sections[id])row(id,true)});
  if(CLOUD&&me)setTimeout(badge);
@@ -749,12 +859,16 @@ function drawEdit(){
  if(current==='bookings'){drawBookings();return}
  if(current==='team'){drawTeam();return}
  const keep=$('edit').scrollTop;
- const allowed=current==='site'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
+ const allowed=current==='site'||current==='agencies'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
  if(!allowed){const e=$('edit');e.innerHTML='';const h=document.createElement('h2');h.textContent=nameOf(current);const b=document.createElement('div');b.className='banner';b.textContent='مش عندك صلاحية تعدّل القسم ده. لو محتاجها، اطلبها من صاحب الموقع.';e.append(h,b);return}
+ setFrame(current==='agencies');
  const obj=objOf(current),type=typeOf(current);
  if(current==='popup')pushPreview(); /* the preview opens it right away, even before the first edit */
  const h=document.createElement('h2');h.textContent=nameOf(current);e.appendChild(h);
  const p=document.createElement('p');p.className='hint';p.textContent=HINTS[type]||'';e.appendChild(p);
+ if(current==='agencies'){const u=CLOUD?location.origin+'/agencies':'agencies.html',bn=document.createElement('div');bn.className='banner';bn.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+  bn.innerHTML=`<span style="flex:1">${obj.show===false?'الصفحة مقفولة دلوقتي. ':'لينك الصفحة: '}<span dir="ltr">${esc(u)}</span></span><a class="b sm" href="${esc(u)}" target="_blank" rel="noopener">افتحها</a>`;
+  const cp=document.createElement('button');cp.type='button';cp.className='b sm';cp.textContent='انسخ اللينك';cp.onclick=async()=>{try{await navigator.clipboard.writeText(new URL(u,location.href).href);toast('اللينك اتنسخ')}catch(e){toast(u)}};bn.appendChild(cp);e.appendChild(bn)}
  if(current==='announce'){const a=obj,end=/^\d{4}-\d{2}-\d{2}$/.test(a.until||'')?new Date(a.until+'T'+(/^\d{2}:\d{2}$/.test(a.untilTime||'')?a.untilTime+':00':'23:59:59')):null;
   const bn=document.createElement('div');bn.className='banner';
   if(!a.show)bn.textContent='الشريط مخفي دلوقتي. علّم على "اعرض الشريط" عشان يظهر.';else if(end&&end<new Date())bn.textContent='العرض خلص يوم '+a.until+'، فالشريط مش ظاهر للزوار. غيّر التاريخ أو امسحه.';
@@ -1176,12 +1290,15 @@ function download(){
 let pLang='ar';
 function pushPreview(){const f=$('frame');try{f.contentWindow.postMessage({type:'carrot-content',content:C,lang:pLang},'*')}catch(e){}}
 function setPreviewLang(l){if(pLang===l)return;pLang=l;$('pLang').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===l));pushPreview()}
-function scrollPreviewTo(id){try{$('frame').contentWindow.postMessage({type:'carrot-scroll',id},'*')}catch(e){}}
+/* the preview shows the agencies page while its panel is open, and the main page for everything else */
+let frameAg=false,frameTo=null;
+function setFrame(ag){if(ag===frameAg)return;frameAg=ag;frameTo='';$('frame').src=ag?'agencies.html?preview':'index.html?preview'}
+function scrollPreviewTo(id){if(frameTo!==null)frameTo=id;try{$('frame').contentWindow.postMessage({type:'carrot-scroll',id},'*')}catch(e){}}
 let pickOn=true;try{pickOn=localStorage.getItem('carrot-pick')!=='off'}catch(e){}
 const sendPick=()=>{try{$('frame').contentWindow.postMessage({type:'carrot-pickmode',on:pickOn},'*')}catch(e){}};
 const paintPick=()=>{$('pickBtn').setAttribute('aria-pressed',String(pickOn))};paintPick();
 $('pickBtn').onclick=()=>{pickOn=!pickOn;try{localStorage.setItem('carrot-pick',pickOn?'on':'off')}catch(e){}paintPick();sendPick();toast(pickOn?'دوس على أي كلمة أو صورة في المعاينة وتتفتح خانتها':'المعاينة بقت عادية: الزراير واللينكات شغالة')};
-$('frame').addEventListener('load',()=>{pushPreview();sendPick()});
+$('frame').addEventListener('load',()=>{pushPreview();sendPick();const to=frameTo;frameTo=null;if(to)setTimeout(()=>scrollPreviewTo(to),150)});
 
 /* find the field that holds a word or a picture: returns a path like "prices.tabs[1].cards[0].amount" */
 const norm=x=>String(x==null?'':x).replace(/\s+/g,' ').trim();
@@ -1204,7 +1321,7 @@ function findPath(obj,base,text,src,lang){
  return best;
 }
 function jumpTo(panel,path,lang){
- if(panel==='site'&&/^site\.(announce|popup)\b/.test(path||'')){const k=path.match(/^site\.(\w+)/)[1];panel=k;path=path.replace(/^site\.\w+/,k)}
+ if(panel==='site'&&/^site\.(announce|popup|agencies)\b/.test(path||'')){const k=path.match(/^site\.(\w+)/)[1];panel=k;path=path.replace(/^site\.\w+/,k)}
  if(!PANELS.includes(panel)&&!C.sections[panel])return;
  if(path){const re=/\[\d+\]/g;let m;while((m=re.exec(path)))openItems.add(path.slice(0,m.index+m[0].length))}
  if($('app').classList.contains('show-prev'))$('prevToggle').click();
@@ -1221,6 +1338,7 @@ function jumpTo(panel,path,lang){
 addEventListener('message',e=>{
  if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-pick')return;
  const d=e.data;let panel=d.id,path=null;
+ if(panel==='agencies'){if(!can('site'))return;path=findPath(agObj(),'agencies',d.text,d.src,d.lang);if(path){jumpTo('agencies',path,d.lang);return}panel='site'}
  if(panel&&panel!=='site'&&C.sections[panel])path=findPath(C.sections[panel],panel,d.text,d.src,d.lang);
  if(!path&&(d.text||d.src)){const sp=findPath(C.site,'site',d.text,d.src,d.lang);if(sp&&(panel==='site'||can('site'))){panel='site';path=sp}}
  /* a fixed word nobody changed yet: find it among the defaults */
@@ -1241,7 +1359,7 @@ function runFind(){
  if(!hits.length){out.innerHTML='<div class="none">مفيش حاجة فيها الكلمة دي</div>';return}
  hits.forEach(h=>{const b=document.createElement('button');b.type='button';
   const i=h.v.toLowerCase().indexOf(q),a=Math.max(0,i-18),snip=(a?'…':'')+esc(h.v.slice(a,i))+'<mark>'+esc(h.v.slice(i,i+q.length))+'</mark>'+esc(h.v.slice(i+q.length,i+q.length+40));
-  b.innerHTML=`<small>${esc(nameOf(/^site\.(announce|popup)\b/.test(h.p)?h.p.match(/^site\.(\w+)/)[1]:h.panel))}${h.lg==='en'?' · EN':''}</small><span>${snip}</span>`;
+  b.innerHTML=`<small>${esc(nameOf(/^site\.(announce|popup|agencies)\b/.test(h.p)?h.p.match(/^site\.(\w+)/)[1]:h.panel))}${h.lg==='en'?' · EN':''}</small><span>${snip}</span>`;
   b.onclick=()=>jumpTo(h.panel,h.p,h.lg||'ar');
   b.onkeydown=e=>{if(e.key==='ArrowDown'&&b.nextSibling){e.preventDefault();b.nextSibling.focus()}if(e.key==='ArrowUp'){e.preventDefault();(b.previousSibling||$('findIn')).focus()}};
   out.appendChild(b)});
