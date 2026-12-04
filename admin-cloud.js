@@ -306,8 +306,9 @@ function badge() {
 }
 /* requests from the agencies page carry this service name (submit() in agencies.html) */
 const isAgency = b => /^عضوية إيجنسي/.test(b.service || '');
-const EXTRA_ORDER = ['الإيجنسي', 'المنصب', 'المدينة', 'المنطقة', 'حجم الفريق', 'عدد العملاء', 'المجال', 'هيصوّر', 'أيام التصوير في الشهر', 'عايز يبدأ', 'الإيميل', 'اللينك', 'قائمة الانتظار'];
-const extraOf = b => Object.entries(b.extra || {}).sort((a, c) => isAgency(b) ? EXTRA_ORDER.indexOf(a[0]) - EXTRA_ORDER.indexOf(c[0]) : 0);
+/* Postgres does not keep the order of the answers: show them in the form's order */
+const agOrder = () => ['الإيجنسي', ...((C.site.agencies || {}).steps || (window.AGENCIES_DEFAULT || {}).steps || []).flatMap(s => (s.fields || []).filter(f => f.key !== 'agency').map(f => (L(f.label) || '').trim().slice(0, 95))), 'قائمة الانتظار'];
+const extraOf = b => { const o = isAgency(b) ? agOrder() : [], at = k => { const i = o.indexOf(k); return i < 0 ? 99 : i; }; return Object.entries(b.extra || {}).sort((x, y) => at(x[0]) - at(y[0])); };
 let bookingKind = 'all';
 const ofKind = b => bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency');
 function drawBookings() {
@@ -353,7 +354,7 @@ function bookingCard(b) {
       ${b.preferred_date || b.preferred_time ? `<span><small>الميعاد</small>${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' · '))}</span>` : ''}
     </div>
     ${b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : ''}
-    ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${extraOf(b).map(([k, v]) => `<span><small>${esc(k)}</small>${k === 'اللينك' && /^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v)}</span>`).join('')}</div>` : ''}
+    ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${extraOf(b).map(([k, v]) => `<span><small>${esc(k)}</small>${/^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v)}</span>`).join('')}</div>` : ''}
     <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Production بخصوص ' + (isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك'))}">كلّمه على واتساب</a>
       ${can('bookings', 'manage') ? `<select aria-label="الحالة">${STATUS.map(s => `<option value="${s[0]}"${s[0] === b.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select>` : ''}
       ${can('bookings_delete') ? '<button class="b sm danger" type="button">امسح</button>' : ''}</div>

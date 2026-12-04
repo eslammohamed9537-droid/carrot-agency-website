@@ -17,11 +17,11 @@ const out = (b: Booking) => ({
   extra: b.extra, status: b.status, notes: b.notes, handled_by_email: b.handledByEmail,
 });
 
-/* answers to the owner's extra questions: up to 20, short text only */
+/* answers to the owner's extra questions: up to 40, short text only */
 function cleanExtra(v: unknown) {
   if (!isObj(v)) return undefined;
   const out: Record<string, string> = {};
-  for (const [k, val] of Object.entries(v).slice(0, 20)) {
+  for (const [k, val] of Object.entries(v).slice(0, 40)) {
     const key = String(k).trim().slice(0, 100), s = typeof val === 'string' || typeof val === 'number' ? String(val).trim().slice(0, 1000) : '';
     if (key && s) out[key] = s;
   }

@@ -132,6 +132,11 @@ input[dir=ltr],textarea[dir=ltr]{text-align:left}
 .rangef input{flex:1;accent-color:var(--carrot)}
 .rangef output{min-width:56px;text-align:center;font-weight:700;background:var(--panel-2);border-radius:8px;padding:3px 6px;direction:ltr}
 textarea.code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:140px;direction:ltr;text-align:left;tab-size:2}
+.agtabs{position:sticky;top:-1px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;margin-bottom:12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.agtabs button{border:1px solid var(--line-2);background:var(--panel-2);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:13.5px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agtabs button.off{opacity:.5;text-decoration:line-through}.agtabs button[aria-selected=true]{background:var(--carrot);color:#1a0b00;border-color:var(--carrot);font-weight:700;opacity:1}
+.agbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.aglist{display:grid;gap:6px;min-height:20px}
+.agrow{display:flex;align-items:center;gap:4px;padding:6px 8px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel-2)}.agrow .t{flex:1;text-align:start;background:none;border:0;cursor:pointer;padding:6px 4px;font-weight:600}.agrow[draggable=true]{cursor:grab}.agrow.off .t{opacity:.45}.agrow.drag{opacity:.4}.agrow.over{border-color:var(--carrot);box-shadow:0 0 0 1px var(--carrot)}.agrow .eye{background:none;border:0;cursor:pointer;padding:4px}.agrow .eye svg{width:18px;height:18px;display:block}
+.stepf{display:flex;gap:6px;align-items:center}.stepf input{width:84px;text-align:center;font-size:18px;font-weight:700}.stepf .b{min-width:44px;font-size:18px}
 .choice{display:flex;flex-wrap:wrap;gap:6px}
 .choice button{border:1px solid var(--line-2);background:var(--panel-2);border-radius:9px;padding:6px 12px;cursor:pointer;font-size:13.5px}
 .choice button[aria-pressed=true]{background:var(--carrot);color:#1a0b00;border-color:var(--carrot);font-weight:700}
@@ -374,6 +379,30 @@ const UI_SCHEMA=(window.UI_WORDS||[]).flatMap(([g,ks])=>[{g},...ks.map(([k,l,ar,
 const SOC_OPTS=[['facebook','فيسبوك'],['instagram','إنستجرام'],['tiktok','تيك توك'],['youtube','يوتيوب'],['x','إكس (تويتر)'],['linkedin','لينكد إن'],['snapchat','سناب شات'],['telegram','تيليجرام'],['threads','ثريدز'],['behance','بيهانس'],['whatsapp','واتساب'],['website','موقع'],['other','لينك تاني']];
 /* an icon can be a ready one, an emoji, or a picture */
 const ICON_FIELDS=opts=>[{k:'icon',t:'select',l:'الأيقونة',s:'جاهزة',opts},{k:'emoji',t:'str',l:'أو إيموجي',s:'مثلاً 🎙️ (بيغلب على الأيقونة)'},{k:'iconImg',t:'img',l:'أو صورة صغيرة',s:'PNG أو SVG (بتغلب على الاتنين)'}];
+/* one field of the agencies form, and one part the owner adds to that page */
+const AG_LIST=['select','multi','radio'];
+const AG_FIELD=[
+ {k:'label',t:'text',l:'اسم الخانة'},
+ {k:'type',t:'select',l:'نوعها',opts:[['text','سطر كلام'],['area','كلام طويل'],['select','قايمة'],['multi','اختيارات، يختار أكتر من واحد'],['radio','اختيارات، يختار واحد'],['number','رقم'],['date','تاريخ'],['tel','موبايل'],['email','إيميل'],['url','لينك'],['tier','العضويات (من تاب العضويات)']],when:o=>!['name','phone'].includes(o.key)},
+ {k:'options',t:'plist',l:'الاختيارات',item:'text',make:()=>T(),when:o=>AG_LIST.includes(o.type)},
+ {k:'other',t:'bool',l:'زوّد "غير كده" ويكتب بنفسه',when:o=>['multi','radio'].includes(o.type)},
+ {k:'unsure',t:'text',l:'اختيار "مش متأكد"',s:'سيبه فاضي عشان تشيله',when:o=>o.type==='tier'},
+ {k:'ph',t:'text',l:'المثال الباهت جوه الخانة',when:o=>!['select','multi','radio','tier','date'].includes(o.type)},
+ {k:'req',t:'bool',l:'لازم تتملي',when:o=>!['name','phone'].includes(o.key)},
+ {k:'half',t:'bool',l:'نص عرض',s:'خانتين نص عرض ورا بعض بيبقوا جنب بعض',when:o=>!['multi','radio','tier'].includes(o.type)}
+];
+const AG_LOOK=[{k:'place',t:'choice',l:'مكانه',opts:[['side','جنب الفورم'],['half','تحت، نص العرض'],['wide','تحت، بعرض الصفحة']],view:o=>o.place||'side',set:v=>v,when:o=>o.id!=='form'},{k:'bg',t:'color',l:'لون الخلفية',s:'فاضي = زي باقي الصفحة'},{k:'ink',t:'color',l:'لون الكلام'}];
+const AG_CUSTOM=[
+ {k:'title',t:'text',l:'العنوان'},{k:'text',t:'area',l:'الكلام'},
+ {k:'img',t:'img',l:'صورة'},{k:'alt',t:'text',l:'وصف الصورة',when:o=>!!o.img},{k:'imgPos',t:'choice',l:'مكان الصورة',opts:[['top','فوق الكلام'],['side','جنب الكلام']],view:o=>o.imgPos||'top',set:v=>v,when:o=>!!o.img},
+ {k:'video',t:'video',l:'فيديو',s:'من الجهاز أو أي لينك'},{k:'poster',t:'img',l:'غلاف الفيديو',when:o=>!!o.video},
+ {k:'gallery',t:'imgs',l:'مجموعة صور'},
+ {k:'nums',t:'list',l:'أرقام',title:o=>o.n+' '+L(o.t),make:()=>({n:'',t:T()}),of:[{k:'n',t:'str',l:'الرقم'},{k:'t',t:'text',l:'الكلام تحته'}]},
+ {k:'btnText',t:'text',l:'زرار',s:'سيبه فاضي عشان تخفيه'},
+ {k:'btnLink',t:'choice',l:'الزرار بيودّي فين',opts:[['form','الفورم'],['whatsapp','واتساب'],['custom','لينك تاني']],view:o=>['form','whatsapp'].includes(o.btnLink||'whatsapp')?(o.btnLink||'whatsapp'):'custom',set:v=>v==='custom'?'https://':v,when:o=>!!L(o.btnText)},
+ {k:'btnLink',t:'str',l:'اللينك',dir:'ltr',when:o=>!!L(o.btnText)&&!['form','whatsapp',''].includes(o.btnLink||'')},
+ {k:'align',t:'choice',l:'الكلام',opts:[['start','على الجنب'],['center','في النص']],view:o=>o.align||'start',set:v=>v}
+];
 const SCHEMA={
  mascot:[
   {k:'img',t:'img',l:'صورته وهو ماشي/بيجري',s:'PNG شفافة من غير خلفية'},
@@ -433,105 +462,156 @@ const SCHEMA={
   {k:'shine',t:'bool',l:'لمعة بتعدّي على الشريط',s:'تلفت النظر للعرض'},
   {k:'dismiss',t:'bool',l:'الزائر يقدر يقفله (×)'}
  ],
+ /* {tab} starts a tab of the panel; b = the part of the page it shows in the preview */
  agencies:[
-  {k:'show',t:'bool',l:'الصفحة شغالة',s:'لو قفلتها، اللي يفتح اللينك بيروح للموقع الرئيسي'},
-  {k:'navShow',t:'bool',l:'لينك الصفحة في القايمة اللي فوق'},
-  {k:'footShow',t:'bool',l:'لينك الصفحة في الفوتر'},
-  {k:'navLabel',t:'text',l:'اسم اللينك'},
-  {g:'المقاعد والميعاد'},
-  {k:'seatsTaken',t:'num',l:'كام مقعد اتاخد',s:'غيّره كل ما إيجنسي تاخد مقعد. لما كله يتملي، الزرار بيبقى "قائمة الانتظار"'},
-  {k:'seatsTotal',t:'num',l:'عدد المقاعد كلها'},
+  {tab:'main',l:'الأساسيات',b:'head'},
+  {k:'seatsTaken',t:'step',l:'كام مقعد اتاخد',s:'غيّره كل ما إيجنسي تاخد مقعد',min:0},
+  {k:'seatsTotal',t:'step',l:'عدد المقاعد كلها',min:1,max:40},
   {k:'until',t:'date',l:'آخر يوم للتسجيل',s:'عليه العدّاد. سيبه فاضي عشان تخفيه'},
   {k:'untilTime',t:'time',l:'الساعة كام',when:o=>!!o.until},
   {k:'regText',t:'text',l:'الكلام جنب العدّاد',when:o=>!!o.until},
-  {g:'أول الصفحة'},
+  {g:'الصفحة واللينك بتاعها'},
+  {k:'show',t:'bool',l:'الصفحة شغالة',s:'لو قفلتها، اللي يفتح اللينك بيروح للموقع الرئيسي'},
+  {k:'navShow',t:'bool',l:'لينك الصفحة في قايمة الموقع'},
+  {k:'footShow',t:'bool',l:'لينك الصفحة في فوتر الموقع'},
+  {k:'navLabel',t:'text',l:'اسم اللينك'},
+  {g:'الشريط اللي فوق'},
+  {k:'logo',t:'img',l:'لوجو تاني',s:'فاضي = لوجو الموقع'},
+  {k:'brandText',t:'str',l:'الاسم جنب اللوجو',s:'فاضي = اسم البراند'},
+  {k:'logoLink',t:'str',l:'اللوجو بيودّي فين',s:'فاضي = الموقع الرئيسي',dir:'ltr'},
+  {k:'navPill',t:'bool',l:'كبسولة "فاضل كام مقعد"'},
+  {k:'navLang',t:'bool',l:'زرار اللغة EN'},
+  {k:'headBtn',t:'text',l:'زرار زيادة فوق',s:'اختياري'},
+  {k:'headLink',t:'str',l:'الزرار بيودّي فين',s:'فاضي = الفورم',dir:'ltr',when:o=>!!L(o.headBtn)},
+  {g:'الفوتر'},
+  {k:'footer',t:'text',l:'الكلام آخر الصفحة'},
+  {tab:'parts',l:'ترتيب الأجزاء',b:''},
+  {k:'blocks',t:'agblocks',l:'أجزاء الصفحة',s:'اسحب الجزء أو دوس ▲▼ عشان تنقله. دوس على اسمه عشان تعدّله'},
+  {k:'formPos',t:'choice',l:'مكان الفورم على الكمبيوتر',opts:[['side','جنب الكلام'],['flip','الناحية التانية'],['top','أول الصفحة'],['bottom','تحت الكلام']],set:v=>v},
+  {k:'phoneForm',t:'choice',l:'الفورم على الموبايل',opts:[['last','بعد الكلام'],['first','قبل الكلام']],set:v=>v,when:o=>!['top','bottom'].includes(o.formPos)},
+  {tab:'intro',l:'أول الصفحة',b:'intro'},
   {k:'h1a',t:'text',l:'العنوان: السطر الأول'},
-  {k:'h1b',t:'text',l:'العنوان: السطر البرتقالي'},
+  {k:'h1b',t:'text',l:'العنوان: السطر الملوّن'},
   {k:'lead',t:'area',l:'الكلام تحت العنوان'},
+  {tab:'cta',l:'الزراير',b:'cta'},
   {k:'cta',t:'text',l:'زرار التقديم'},
-  {k:'ctaWait',t:'text',l:'الزرار لما المقاعد تخلص'},
-  {k:'visitBtn',t:'text',l:'زرار الزيارة المجانية',s:'بيفتح واتساب. سيبه فاضي عشان تخفيه'},
-  {k:'visitMsg',t:'text',l:'رسالة الواتساب الجاهزة للزيارة'},
-  {k:'photos',t:'list',l:'الصور (أول 5)',s:'أول صورة هي الكبيرة',title:o=>L(o.alt)||o.img,thumb:o=>o.img,make:()=>({img:'',alt:T()}),of:[{k:'img',t:'img',l:'الصورة'},{k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة'}]},
+  {k:'ctaWait',t:'text',l:'الزرار لما المقاعد تخلص أو الميعاد يعدّي'},
+  {k:'ctaLink',t:'choice',l:'زرار التقديم بيودّي فين',opts:[['form','الفورم'],['whatsapp','واتساب'],['custom','لينك تاني']],view:o=>['form','whatsapp'].includes(o.ctaLink||'form')?(o.ctaLink||'form'):'custom',set:v=>v==='custom'?'https://':v},
+  {k:'ctaLink',t:'str',l:'اللينك',dir:'ltr',when:o=>!['form','whatsapp'].includes(o.ctaLink||'form')},
+  {k:'visitBtn',t:'text',l:'زرار الزيارة',s:'سيبه فاضي عشان تخفيه'},
+  {k:'visitLink',t:'choice',l:'زراير الزيارة بتودّي فين',opts:[['whatsapp','واتساب برسالة'],['custom','لينك تاني']],view:o=>(o.visitLink||'whatsapp')==='whatsapp'?'whatsapp':'custom',set:v=>v==='custom'?'https://':v},
+  {k:'visitLink',t:'str',l:'اللينك',dir:'ltr',when:o=>(o.visitLink||'whatsapp')!=='whatsapp'},
+  {k:'visitMsg',t:'text',l:'رسالة الواتساب الجاهزة',when:o=>(o.visitLink||'whatsapp')==='whatsapp'},
+  {tab:'photos',l:'الصور',b:'photos'},
+  {k:'photos',t:'list',l:'الصور',s:'بيظهر أول 5، وأول صورة هي الكبيرة',title:o=>L(o.alt)||o.img,thumb:o=>o.img,make:()=>({img:'',alt:T()}),of:[{k:'img',t:'img',l:'الصورة'},{k:'alt',t:'text',l:'وصف الصورة',s:'لقارئ الشاشة'}]},
   {k:'photoCaption',t:'text',l:'الكلام على الصورة الكبيرة'},
-  {k:'tileNum',t:'str',l:'الرقم في المربع البرتقالي'},
+  {k:'tileNum',t:'str',l:'الرقم في المربع الملوّن'},
   {k:'tileText',t:'text',l:'الكلام تحت الرقم'},
-  {g:'قسم المقاعد'},
+  {tab:'seats',l:'المقاعد',b:'seats'},
   {k:'seatsTitle',t:'text',l:'العنوان'},
   {k:'seatsLabel',t:'text',l:'الكلام جنب العدد'},
   {k:'seatsNote',t:'text',l:'الملحوظة'},
-  {g:'العرض والسعر'},
+  {tab:'offer',l:'العرض',b:'offer'},
   {k:'offerTitle',t:'text',l:'العنوان'},
   {k:'offerQ',t:'area',l:'الكلام فوق الكارت'},
-  {k:'cardShow',t:'bool',l:'كارت العضوية البرتقالي'},
-  {k:'wasPrice',t:'str',l:'الرقم المشطوب',dir:'ltr'},
-  {k:'wasUnit',t:'text',l:'العملة جنبه'},
+  {k:'wasPrice',t:'str',l:'الرقم المشطوب',s:'فاضي = مخفي',dir:'ltr'},
+  {k:'wasUnit',t:'text',l:'الكلام جنبه'},
   {k:'nowPrice',t:'str',l:'السعر الكبير',dir:'ltr'},
   {k:'nowUnit',t:'text',l:'الكلام جنب السعر'},
   {k:'offerBadge',t:'text',l:'كبسولة الخصم'},
   {k:'offerWarn',t:'text',l:'تنبيه مدة الخصم'},
-  {k:'dayNum',t:'str',l:'السعر في اليوم',s:'سيبه فاضي عشان تخفيه'},
+  {k:'dayNum',t:'str',l:'السعر في اليوم',s:'فاضي = مخفي'},
   {k:'dayText',t:'text',l:'الكلام جنبه'},
   {k:'dayJoke',t:'text',l:'السطر الصغير تحته'},
-  {g:'العضويات'},
+  {g:'كارت العضوية'},
+  {k:'cardShow',t:'bool',l:'اعرض الكارت'},
+  {k:'cardTint',t:'color',l:'لون الكارت',s:'فاضي = البرتقالي'},
+  {k:'x_cardName',t:'text',l:'الاسم قبل ما العميل يكتب'},
+  {k:'x_cardSub',t:'text',l:'السطر تحته'},
+  {k:'x_cardSub2',t:'text',l:'السطر تحته بعد ما يكتب'},
+  {k:'x_cardSeat',t:'text',l:'سطر المقعد',s:'{n} رقم المقعد الجاي، {total} العدد كله'},
+  {k:'x_cardWait',t:'text',l:'سطر المقعد لما تخلص'},
+  {k:'x_cardFoot',t:'text',l:'الكلام تحت'},
+  {tab:'tiers',l:'العضويات',b:'tiers'},
   {k:'tiersTitle',t:'text',l:'العنوان'},
-  {k:'tiers',t:'list',l:'العضويات',title:o=>o.name+(o.price?' · '+o.price:''),make:()=>({name:'',look:'orange',items:[],old:'',price:'',unit:T('جنيه / شهر','EGP / month'),badge:T(),warn:T()}),of:[{k:'name',t:'str',l:'الاسم'},{k:'look',t:'choice',l:'اللون',opts:[['silver','فضي'],['gold','دهبي'],['orange','برتقالي']],set:v=>v},{k:'price',t:'str',l:'السعر',dir:'ltr'},{k:'old',t:'str',l:'السعر القديم',s:'اختياري، بيبان مشطوب',dir:'ltr'},{k:'unit',t:'text',l:'الكلام جنب السعر'},{k:'badge',t:'text',l:'كبسولة الخصم'},{k:'warn',t:'text',l:'تنبيه مدة الخصم'},{k:'items',t:'plist',l:'فيها إيه',item:'text',make:()=>T()}]},
-  {k:'perks',t:'plist',l:'المميزات تحت العضويات',item:'text',make:()=>T()},
-  {g:'الزيارة المجانية'},
+  {k:'tiers',t:'list',l:'العضويات',title:o=>o.name+(o.price?' · '+o.price:''),make:()=>({name:'',look:'orange',items:[],old:'',price:'',unit:T('جنيه / شهر','EGP / month'),badge:T(),warn:T()}),of:[{k:'name',t:'str',l:'الاسم'},{k:'price',t:'str',l:'السعر',dir:'ltr'},{k:'old',t:'str',l:'السعر القديم',s:'اختياري، بيبان مشطوب',dir:'ltr'},{k:'unit',t:'text',l:'الكلام جنب السعر'},{k:'badge',t:'text',l:'كبسولة الخصم'},{k:'warn',t:'text',l:'تنبيه مدة الخصم'},{k:'items',t:'plist',l:'فيها إيه',item:'text',make:()=>T()},{k:'look',t:'choice',l:'اللون',opts:[['silver','فضي'],['gold','دهبي'],['orange','لون الصفحة']],set:v=>v},{k:'color',t:'color',l:'أو لون من عندك'},{k:'colorInk',t:'color',l:'لون الاسم عليه',when:o=>!!o.color}]},
+  {tab:'perks',l:'المميزات',b:'perks'},
+  {k:'perks',t:'plist',l:'المميزات',item:'text',make:()=>T()},
+  {tab:'visit',l:'الزيارة',b:'visit'},
   {k:'visitTitle',t:'text',l:'العنوان'},
   {k:'visitText',t:'area',l:'الكلام'},
-  {k:'visitBtn2',t:'text',l:'الزرار'},
+  {k:'visitBtn2',t:'text',l:'الزرار',s:'بيودّي لنفس المكان اللي في تاب الزراير'},
   {k:'visitNote',t:'text',l:'السطر الصغير'},
-  {g:'الفورم'},
+  {tab:'form',l:'الفورم',b:'form'},
   {k:'formTitle',t:'text',l:'العنوان'},
   {k:'formSub',t:'text',l:'الكلام تحته'},
+  {k:'steps',t:'list',l:'خطوات الفورم وخاناتها',s:'زوّد واحذف ورتّب براحتك. الاسم والموبايل لازم يفضلوا',title:o=>L(o.title)||'خطوة',make:()=>({title:T(),fields:[]}),of:[{k:'title',t:'text',l:'عنوان الخطوة'},{k:'fields',t:'list',l:'الخانات',title:o=>(L(o.label)||'خانة')+(o.req||['name','phone'].includes(o.key)?' *':''),copy:o=>{const c=clone(o);delete c.key;if(c.type==='tier')c.type='radio';return c},lock:o=>['name','phone'].includes(o.key),make:()=>({label:T(),type:'text',req:false,half:false}),of:AG_FIELD}]},
   {k:'formNote',t:'text',l:'الملحوظة تحت الزرار'},
-  {k:'doneTitle',t:'text',l:'العنوان بعد الإرسال',s:'{name} بيتبدل باسم العميل'},
-  {k:'doneText',t:'area',l:'الكلام بعد الإرسال',s:'{agency} اسم الإيجنسي و {phone} رقمه'},
-  {k:'niches',t:'plist',l:'المجالات',item:'text',make:()=>T()},
-  {k:'types',t:'plist',l:'أنواع التصوير',item:'text',make:()=>T()},
-  {k:'cities',t:'plist',l:'المدن',item:'text',make:()=>T()},
-  {k:'teamOptions',t:'plist',l:'حجم الفريق',item:'text',make:()=>T()},
-  {k:'clientOptions',t:'plist',l:'عدد العملاء',item:'text',make:()=>T()},
-  {k:'daysOptions',t:'plist',l:'أيام التصوير',item:'text',make:()=>T()},
-  {k:'startOptions',t:'plist',l:'هيبدأ إمتى',item:'text',make:()=>T()},
-  {g:'أسامي خانات الفورم',adv:true},
-  {k:'w_step1',t:'text',l:'الجزء الأول'},
-  {k:'w_step2',t:'text',l:'الجزء التاني'},
-  {k:'w_step3',t:'text',l:'الجزء التالت'},
-  {k:'w_agency',t:'text',l:'اسم الإيجنسي'},
-  {k:'w_city',t:'text',l:'المدينة'},
-  {k:'w_area',t:'text',l:'المنطقة'},
-  {k:'w_areaPh',t:'text',l:'المنطقة: المثال الباهت'},
-  {k:'w_team',t:'text',l:'حجم الفريق'},
-  {k:'w_clients',t:'text',l:'عدد العملاء'},
-  {k:'w_niche',t:'text',l:'المجال'},
-  {k:'w_other',t:'text',l:'اختيار "غير كده"'},
-  {k:'w_otherPh',t:'text',l:'خانة المجال التاني'},
-  {k:'w_link',t:'text',l:'اللينك'},
-  {k:'w_name',t:'text',l:'الاسم'},
-  {k:'w_role',t:'text',l:'المنصب'},
-  {k:'w_rolePh',t:'text',l:'المنصب: المثال الباهت'},
-  {k:'w_phone',t:'text',l:'الموبايل'},
-  {k:'w_email',t:'text',l:'الإيميل'},
-  {k:'w_tier',t:'text',l:'العضوية'},
-  {k:'w_unsure',t:'text',l:'اختيار "مش متأكد"'},
-  {k:'w_days',t:'text',l:'أيام التصوير'},
-  {k:'w_start',t:'text',l:'ميعاد البداية'},
-  {k:'w_why',t:'text',l:'سؤال ليه تستاهل مقعد'},
-  {k:'w_whyPh',t:'text',l:'السؤال: المثال الباهت'},
-  {k:'w_choose',t:'text',l:'كلمة "اختار"'},
-  {k:'w_missing',t:'text',l:'رسالة الخانات الناقصة'},
-  {g:'الأسئلة'},
+  {k:'x_missing',t:'text',l:'رسالة الخانات الناقصة'},
+  {k:'x_choose',t:'text',l:'كلمة "اختار" في القوايم'},
+  {k:'x_other',t:'text',l:'اختيار "غير كده"'},
+  {k:'x_otherPh',t:'text',l:'المثال الباهت جنبه'},
+  {k:'phoneAny',t:'bool',l:'اقبل أرقام من برّه مصر'},
+  {g:'بعد الإرسال'},
+  {k:'doneTitle',t:'text',l:'العنوان',s:'{name} بيتبدل باسم العميل'},
+  {k:'doneText',t:'area',l:'الكلام',s:'{agency} اسم الإيجنسي و {phone} رقمه'},
+  {k:'doneWa',t:'bool',l:'زرار يكمّل على واتساب ومعاه الطلب'},
+  {k:'doneWaText',t:'text',l:'كلام الزرار',when:o=>!!o.doneWa},
+  {tab:'faq',l:'الأسئلة',b:'faq'},
   {k:'faqTitle',t:'text',l:'العنوان'},
   {k:'faq',t:'list',l:'الأسئلة',title:o=>L(o.q),make:()=>({q:T(),a:T()}),of:[{k:'q',t:'text',l:'السؤال'},{k:'a',t:'area',l:'الإجابة',s:'لو كل سطر مكتوب "كاميرات: كذا" بتظهر كجدول'}]},
-  {g:'آخر الصفحة'},
-  {k:'contactTitle',t:'text',l:'عنوان التواصل',s:'الرقم والعنوان واللينكات نفسهم من "بيانات عامة"'},
-  {k:'footer',t:'text',l:'الفوتر'},
-  {g:'الشكل'},
-  {k:'mode',t:'choice',l:'ألوان الصفحة',opts:[['auto','حسب جهاز الزائر'],['dark','غامق'],['light','فاتح']],set:v=>v},
-  {k:'accent',t:'color',l:'اللون الأساسي',s:'فاضي = البرتقالي'},
-  {g:'جوجل ومشاركة اللينك',adv:true},
+  {tab:'contact',l:'التواصل',b:'contact'},
+  {k:'contactTitle',t:'text',l:'العنوان'},
+  {k:'waNumber',t:'str',l:'رقم واتساب للصفحة دي بس',s:'فاضي = رقم الموقع. كل زراير الواتساب في الصفحة بتستخدمه',dir:'ltr'},
+  {k:'phoneText',t:'str',l:'الرقم المكتوب',s:'فاضي = رقم الموقع',dir:'ltr'},
+  {k:'showPhone',t:'bool',l:'اعرض الرقم'},
+  {k:'showEmail',t:'bool',l:'اعرض الإيميل'},
+  {k:'showAddr',t:'bool',l:'اعرض العنوان'},
+  {k:'showWaBtn',t:'bool',l:'زرار الواتساب'},
+  {k:'showMap',t:'bool',l:'لينك الخريطة'},
+  {k:'showSocial',t:'bool',l:'لينكات السوشيال'},
+  {k:'contactLinks',t:'list',l:'لينكات زيادة',title:o=>L(o.label)||o.link,make:()=>({label:T(),link:''}),of:[{k:'label',t:'text',l:'الاسم'},{k:'link',t:'str',l:'اللينك',dir:'ltr'}]},
+  {k:'x_wa',t:'text',l:'كلمة "واتساب"'},
+  {k:'x_email',t:'text',l:'كلمة "الإيميل"'},
+  {k:'x_addr',t:'text',l:'كلمة "العنوان"'},
+  {k:'x_openWa',t:'text',l:'كلام زرار الواتساب'},
+  {k:'x_map',t:'text',l:'كلام زرار الخريطة'},
+  {tab:'look',l:'الألوان والخطوط',b:''},
+  {k:'mode',t:'choice',l:'الصفحة غامقة ولا فاتحة',opts:[['auto','حسب جهاز الزائر'],['dark','غامق'],['light','فاتح']],set:v=>v},
+  {g:'الألوان',s:'اللي تسيبه فاضي بيفضل على شكله الأصلي'},
+  {k:'accent',t:'color',l:'اللون الأساسي',s:'الزراير والأرقام'},
+  {k:'accent2',t:'color',l:'اللون التاني في التدريج'},
+  {k:'btnInk',t:'color',l:'لون كلام الزراير'},
+  {k:'visitColor',t:'color',l:'لون زراير الزيارة'},
+  {k:'bgColor',t:'color',l:'خلفية الصفحة'},
+  {k:'ink',t:'color',l:'لون الكلام'},
+  {k:'mute',t:'color',l:'لون الكلام الباهت'},
+  {k:'cardBg',t:'color',l:'لون الكروت'},
+  {k:'fieldBg',t:'color',l:'لون خانات الفورم'},
+  {k:'blobs',t:'bool',l:'الإضاءة الملونة ورا الصفحة'},
+  {k:'blob1',t:'color',l:'الإضاءة الأولى',when:o=>o.blobs!==false},
+  {k:'blob2',t:'color',l:'الإضاءة التانية',when:o=>o.blobs!==false},
+  {k:'blob3',t:'color',l:'الإضاءة التالتة',when:o=>o.blobs!==false},
+  {g:'الخطوط والأحجام'},
+  {k:'headFont',t:'select',l:'خط العناوين',opts:FONT_OPTS},
+  {k:'headFontCustom',t:'str',l:'أو أي خط من Google Fonts للعناوين',dir:'ltr'},
+  {k:'bodyFont',t:'select',l:'خط الكلام',opts:FONT_OPTS},
+  {k:'bodyFontCustom',t:'str',l:'أو أي خط من Google Fonts للكلام',dir:'ltr'},
+  {k:'h1Size',t:'range',l:'حجم العنوان الكبير',min:50,max:160,step:5,unit:'%',def:100},
+  {k:'pageZoom',t:'range',l:'حجم كل حاجة في الصفحة',min:70,max:130,step:5,unit:'%',def:100},
+  {k:'radius',t:'range',l:'دوران الأركان',min:0,max:48,unit:'px',def:28},
+  {k:'anim',t:'bool',l:'حركة ظهور الأجزاء'},
+  {g:'متقدم',adv:true},
+  {k:'customCss',t:'code',l:'كود CSS',s:'لو محتاج حاجة مش موجودة فوق'},
+  {tab:'words',l:'كلام العدّاد',b:'seats'},
+  {k:'x_pillN',t:'text',l:'المقاعد الفاضية',s:'{n} العدد'},
+  {k:'x_pill2',t:'text',l:'لو فاضل مقعدين'},
+  {k:'x_pill1',t:'text',l:'لو فاضل مقعد واحد'},
+  {k:'x_pill0',t:'text',l:'لو خلصت'},
+  {k:'x_count',t:'text',l:'العدد في قسم المقاعد',s:'{n} الفاضي و {total} الكل'},
+  {k:'x_timer',t:'text',l:'العدّاد',s:'{d} أيام و {h} ساعات'},
+  {k:'x_closed',t:'text',l:'بعد ما التسجيل يقفل'},
+  {tab:'seo',l:'جوجل والمشاركة',b:''},
   {k:'pageTitle',t:'text',l:'عنوان الصفحة في جوجل'},
   {k:'description',t:'area',l:'الوصف'},
   {k:'ogImage',t:'img',l:'صورة مشاركة اللينك',s:'1200 × 630'}
@@ -852,13 +932,67 @@ function deleteBlock(id){
  delete C.sections[id];C.order=C.order.filter(x=>x!==id);current='site';changed(true);drawSide();drawEdit();
 }
 
+/* ---------- the agencies page's panel: tabs, the parts list, and the parts the owner adds ---------- */
+let agTab='main';
+const agCustom=()=>(agObj().blocks||[]).filter(b=>/^custom/.test(b.id));
+function agTabs(){const t=[];SCHEMA.agencies.forEach(f=>{if(f.tab)t.push({id:f.tab,l:f.l,b:f.b,fs:[]});else t[t.length-1].fs.push(f)});
+ const at=t.findIndex(x=>x.id==='look');t.splice(at,0,...agCustom().map(b=>({id:b.id,l:L(b.title)||'جزء جديد',b:b.id,custom:b})));return t}
+const agName=b=>{const t=agTabs().find(x=>x.b===b.id&&x.id===b.id);return t?t.l:b.id};
+function agGo(id,block){const t=agTabs().find(x=>x.id===id);if(!t)return;agTab=id;current='agencies';drawSide();drawEdit();agShow(block||t.b)}
+function agShow(b){if(b)try{$('frame').contentWindow.postMessage({type:'carrot-scroll',id:'agencies',block:b},'*')}catch(e){}}
+/* which tab holds a path like agencies.tiers[1].price or agencies.blocks[9].title */
+function agTabOf(path){const m=String(path||'').match(/^agencies\.(\w+)(?:\[(\d+)\])?(?:\.(\w+))?/);if(!m)return null;
+ if(m[1]==='blocks'){const b=agObj().blocks[+m[2]];return b&&/^custom/.test(b.id)&&m[3]!=='place'?b.id:'parts'}
+ const t=agTabs().find(x=>x.fs&&x.fs.some(f=>f.k===m[1]));return t?t.id:null}
+function drawAgencies(e,obj){
+ const tabs=agTabs();if(!tabs.some(t=>t.id===agTab))agTab='main';const cur=tabs.find(t=>t.id===agTab);
+ const nav=document.createElement('div');nav.className='agtabs';nav.setAttribute('role','tablist');
+ tabs.forEach(t=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.textContent=t.l;b.setAttribute('aria-selected',String(t===cur));const bl=(obj.blocks||[]).find(x=>x.id===t.id);if(bl&&bl.hidden)b.classList.add('off');b.onclick=()=>agGo(t.id);nav.appendChild(b)});
+ e.appendChild(nav);
+ const i=(obj.blocks||[]).findIndex(b=>b.id===cur.id),bl=obj.blocks[i],box=document.createElement('div');
+ if(bl){const bar=document.createElement('div');bar.className='agbar';const on=document.createElement('label');on.className='chk';const c=document.createElement('input');c.type='checkbox';c.checked=!bl.hidden;c.onchange=()=>{if(c.checked)delete bl.hidden;else bl.hidden=true;changed(true);drawEdit()};on.append(c,document.createTextNode('الجزء ده ظاهر في الصفحة'));bar.appendChild(on);
+  if(cur.custom){const d=document.createElement('button');d.type='button';d.className='b sm danger';d.textContent='امسح الجزء';d.onclick=()=>agDelete(i);bar.appendChild(d)}box.appendChild(bar)}
+ if(cur.custom)fields(box,bl,AG_CUSTOM,'agencies.blocks['+i+']');else fields(box,obj,cur.fs,'agencies');
+ if(bl)fields(box,bl,[{g:'مكان الجزء ولونه',adv:true},...AG_LOOK],'agencies.blocks['+i+']');
+ if(!cur.custom&&window.AGENCIES_DEFAULT){const ks=[...new Set(cur.fs.filter(f=>f.k).map(f=>f.k))],d=AGENCIES_DEFAULT,b=document.createElement('button');b.type='button';b.className='b sm';b.style.marginTop='22px';b.textContent='رجّع التاب ده لأصله';
+  b.onclick=()=>{if(!confirm('كل اللي في تاب "'+cur.l+'" هيرجع زي أول نسخة من الصفحة. تقدر ترجّعه بزرار تراجع.'))return;ks.forEach(k=>{if(k in d)obj[k]=clone(d[k])});changed(true);drawEdit()};box.appendChild(b)}
+ e.appendChild(box);
+}
+function agAdd(){const bs=agObj().blocks;let n=1;while(bs.some(b=>b.id==='custom'+n))n++;bs.push({id:'custom'+n,place:'wide',title:T('عنوان الجزء','Title'),text:T('اكتب الكلام هنا','Write here')});changed(true);const id='custom'+n;agGo(id);setTimeout(()=>agShow(id),300)}
+function agDelete(i){if(!confirm('تمسح الجزء ده؟ تقدر ترجّعه بزرار تراجع.'))return;agObj().blocks.splice(i,1);agTab='parts';changed(true);drawEdit()}
+/* move a part past the next one on the same side of the page */
+function agMove(id,d){const bs=agObj().blocks,i=bs.findIndex(b=>b.id===id),low=b=>['half','wide'].includes(b.place),me=bs[i];if(!me)return;
+ let j=i+d;while(bs[j]&&(bs[j].id==='form'||bs[j].hidden||low(bs[j])!==low(me)))j+=d;if(!bs[j])return;
+ bs.splice(i,1);bs.splice(j,0,me);changed(true);drawEdit();setTimeout(()=>agShow(id),250)}
+function agBlocksField(obj){
+ const box=document.createElement('div'),bs=obj.blocks;let from=null;
+ const draw=()=>{box.innerHTML='';
+  [['جنب الفورم',b=>b.id!=='form'&&!['half','wide'].includes(b.place)],['الفورم',b=>b.id==='form'],['تحت، بعرض الصفحة',b=>b.id!=='form'&&['half','wide'].includes(b.place)]].forEach(([t,test])=>{
+   const h=document.createElement('div');h.className='lab';h.textContent=t;h.style.marginTop='10px';box.appendChild(h);const list=document.createElement('div');list.className='aglist';box.appendChild(list);
+   const low=t.startsWith('تحت');
+   const drop=to=>{if(from==null||from===to)return;const m=bs[from];if(m.id==='form'||t==='الفورم')return;if(low&&!['half','wide'].includes(m.place))m.place='wide';if(!low)m.place='side';const target=to==null?null:bs[to];bs.splice(from,1);const k=target?bs.indexOf(target):bs.length;bs.splice(target&&from<to?k+1:k,0,m);from=null;changed(true);draw();setTimeout(()=>agShow(m.id),250)};
+   list.ondragover=e=>{if(from!=null)e.preventDefault()};list.ondrop=e=>{e.preventDefault();drop(null)};
+   bs.forEach((b,i)=>{if(!test(b))return;const r=document.createElement('div');r.className='agrow'+(b.hidden?' off':'');r.draggable=b.id!=='form';
+    r.ondragstart=e=>{from=i;r.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.id)};r.ondragend=()=>{from=null;box.querySelectorAll('.drag,.over').forEach(x=>x.classList.remove('drag','over'))};
+    r.ondragover=e=>{if(from!=null){e.preventDefault();r.classList.add('over')}};r.ondragleave=()=>r.classList.remove('over');r.ondrop=e=>{e.preventDefault();e.stopPropagation();drop(i)};
+    const nm=document.createElement('button');nm.type='button';nm.className='t';nm.textContent=(b.id==='form'?'':'⠿ ')+agName(b);nm.onclick=()=>agGo(b.id);r.appendChild(nm);
+    const mk=(h,t,fn,c='b sm icon')=>{const x=document.createElement('button');x.type='button';x.className=c;x.innerHTML=h;x.title=t;x.setAttribute('aria-label',t);x.onclick=fn;r.appendChild(x)};
+    if(b.id!=='form'){mk('▲','لفوق',()=>agMove(b.id,-1));mk('▼','لتحت',()=>agMove(b.id,1))}
+    mk(b.hidden?EYE_OFF:EYE,b.hidden?'مخفي: دوس عشان يظهر':'ظاهر: دوس عشان تخفيه',()=>{if(b.hidden)delete b.hidden;else b.hidden=true;changed(true);drawEdit()},'eye');
+    if(/^custom/.test(b.id)){mk('⧉','نسخة',()=>{let n=1;while(bs.some(x=>x.id==='custom'+n))n++;bs.splice(i+1,0,Object.assign(clone(b),{id:'custom'+n}));changed(true);drawEdit()});mk('✕','امسح',()=>agDelete(i),'b sm icon danger')}
+    list.appendChild(r)})});
+  const add=document.createElement('button');add.type='button';add.className='b';add.style.marginTop='14px';add.textContent='+ ضيف جزء جديد (كلام، صور، فيديو، أرقام، زرار)';add.onclick=agAdd;box.appendChild(add)};
+ draw();return box;
+}
+
 /* ---------- form builder ---------- */
+let editShown='';
 function drawEdit(){
- const e=$('edit');e.innerHTML='';
+ /* redrawing the same panel (a choice, a moved item) must not jump to its top */
+ const panelKey=()=>current+(current==='agencies'?'/'+agTab:''),e=$('edit'),keep=editShown===panelKey()?e.scrollTop:0;editShown=panelKey();e.innerHTML='';
  $('app').classList.toggle('wide',current==='bookings'||current==='team');
  if(current==='bookings'){drawBookings();return}
  if(current==='team'){drawTeam();return}
- const keep=$('edit').scrollTop;
  const allowed=current==='site'||current==='agencies'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
  if(!allowed){const e=$('edit');e.innerHTML='';const h=document.createElement('h2');h.textContent=nameOf(current);const b=document.createElement('div');b.className='banner';b.textContent='مش عندك صلاحية تعدّل القسم ده. لو محتاجها، اطلبها من صاحب الموقع.';e.append(h,b);return}
  setFrame(current==='agencies');
@@ -881,7 +1015,7 @@ function drawEdit(){
  if(!PANELS.includes(current)&&obj.visible===false){const bn=document.createElement('div');bn.className='banner';bn.textContent='القسم ده مخفي من الصفحة دلوقتي. دوس على العين جنبه في القايمة عشان يظهر.';e.appendChild(bn)}
  if(!localTip()){const tp=document.createElement('div');tp.className='tip';tp.innerHTML='<p><b>أسهل طريقة:</b> دوس على أي كلمة أو صورة في المعاينة، وهتفتحلك الخانة بتاعتها هنا على طول. أو اكتب أي كلمة في خانة البحث فوق القايمة.</p>';
   const x=document.createElement('button');x.className='b sm';x.textContent='تمام';x.onclick=()=>{try{localStorage.setItem('carrot-tip-pick','1')}catch(er){}tp.remove()};tp.appendChild(x);e.appendChild(tp)}
- fields(e,obj,SCHEMA[type],current);
+ if(current==='agencies')drawAgencies(e,obj);else fields(e,obj,SCHEMA[type],current);
  if(MULTI.includes(type)&&can('structure')){const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:20px';
   const c=document.createElement('button');c.className='b';c.textContent='اعمل نسخة من القسم';c.onclick=()=>duplicateSection(current);
   const d=document.createElement('button');d.className='b danger';d.textContent='امسح القسم ده';d.onclick=()=>deleteBlock(current);row.append(c,d);e.appendChild(row)}
@@ -931,6 +1065,12 @@ function field(obj,f,path){
    inp.value=obj[f.k]==null?'':obj[f.k];
    inp.oninput=()=>{obj[f.k]=f.t==='num'?(inp.value===''?0:+inp.value):inp.value.trim();changed();refreshTitles()};
    w.appendChild(inp);break}
+  case 'step':{
+   w.appendChild(labelEl(f,'div'));const row=document.createElement('div');row.className='stepf';const inp=document.createElement('input');inp.type='number';inp.min=f.min;if(f.max!=null)inp.max=f.max;inp.value=obj[f.k]==null?'':obj[f.k];inp.setAttribute('aria-label',f.l);
+   const set=v=>{v=Math.max(f.min||0,Math.min(f.max||999,v||0));obj[f.k]=v;changed()};inp.oninput=()=>set(+inp.value);
+   const mk=(t,d,n)=>{const b=document.createElement('button');b.type='button';b.className='b';b.textContent=t;b.setAttribute('aria-label',n);b.onclick=()=>{set((+inp.value||0)+d);inp.value=obj[f.k]};return b};
+   row.append(mk('+',1,'زوّد واحد'),inp,mk('−',-1,'نقّص واحد'));w.appendChild(row);break}
+  case 'agblocks':w.appendChild(labelEl(f,'div'));w.appendChild(agBlocksField(obj));break;
   case 'bool':{
    const l=document.createElement('label');l.className='chk';const inp=document.createElement('input');inp.type='checkbox';inp.checked=!!obj[f.k];
    inp.onchange=()=>{obj[f.k]=inp.checked;changed(true);refreshTitles()};l.append(inp,document.createTextNode(f.l));
@@ -999,7 +1139,7 @@ function listField(obj,f,path){
   if(it&&typeof it==='object'){item.classList.toggle('off',!!it.hidden);const eye=document.createElement('button');eye.type='button';eye.className='eye';
    const paintEye=()=>{eye.innerHTML=it.hidden?EYE_OFF:EYE;eye.title=it.hidden?'مخفي: دوس عشان يظهر':'ظاهر: دوس عشان تخفيه';eye.setAttribute('aria-label',eye.title);item.classList.toggle('off',!!it.hidden)};paintEye();
    eye.onclick=()=>{it.hidden=!it.hidden;paintEye();changed(true)};ih.appendChild(eye)}
-  ih.append(...ctlButtons(arr,i,()=>clone(it),p));
+  {const bs=ctlButtons(arr,i,()=>f.copy?f.copy(it):clone(it),p);if(f.lock&&f.lock(it)){bs.splice(2,2);ih.querySelector('.eye')?.remove()}ih.append(...bs)}
   const ib=document.createElement('div');ib.className='ib';fields(ib,it,f.of,p);
   item.append(ih,ib);list.appendChild(item);
  });
@@ -1325,7 +1465,8 @@ function jumpTo(panel,path,lang){
  if(!PANELS.includes(panel)&&!C.sections[panel])return;
  if(path){const re=/\[\d+\]/g;let m;while((m=re.exec(path)))openItems.add(path.slice(0,m.index+m[0].length))}
  if($('app').classList.contains('show-prev'))$('prevToggle').click();
- current=panel;drawSide();drawEdit();scrollPreviewTo(panel);
+ if(panel==='agencies')agTab=agTabOf(path)||agTab;
+ current=panel;drawSide();drawEdit();if(panel!=='agencies')scrollPreviewTo(panel);
  if(!path)return;
  let p=path,el=null;
  while(p&&!(el=$('edit').querySelector('[data-path="'+CSS.escape(p)+'"]'))){const i=Math.max(p.lastIndexOf('.'),p.lastIndexOf('['));if(i<=0)break;p=p.slice(0,i)}
@@ -1335,10 +1476,18 @@ function jumpTo(panel,path,lang){
  const inp=(lang==='en'&&el.querySelector('input[dir=ltr],textarea[dir=ltr]'))||el.querySelector('input:not([type=checkbox]):not([type=color]),textarea,select');
  if(inp)setTimeout(()=>inp.focus({preventScroll:true}),400);
 }
+/* the small toolbar on each part of the agencies page in the preview */
+addEventListener('message',e=>{
+ if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-ag'||!can('site'))return;
+ const {act,id}=e.data,b=agObj().blocks.find(x=>x.id===id);
+ if(act==='edit'){agGo(id==='head'||id==='foot'?'main':id,id);return}if(!b)return;
+ if(act==='up'||act==='down')agMove(id,act==='up'?-1:1);
+ if(act==='hide'){b.hidden=true;agTab='parts';changed(true);drawEdit();toast('اتخفى. ترجّعه من العين جنب اسمه، أو زرار تراجع.')}
+});
 addEventListener('message',e=>{
  if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-pick')return;
  const d=e.data;let panel=d.id,path=null;
- if(panel==='agencies'){if(!can('site'))return;path=findPath(agObj(),'agencies',d.text,d.src,d.lang);if(path){jumpTo('agencies',path,d.lang);return}panel='site'}
+ if(panel==='agencies'){if(!can('site'))return;if(d.key){jumpTo('agencies','agencies.'+d.key,d.lang);return}path=findPath(agObj(),'agencies',d.text,d.src,d.lang);if(path){jumpTo('agencies',path,d.lang);return}const t=d.block&&agTabs().find(x=>x.id===d.block);if(t&&(!d.text||d.block!=='contact')){agTab=t.id;drawSide();drawEdit();return}panel='site'}
  if(panel&&panel!=='site'&&C.sections[panel])path=findPath(C.sections[panel],panel,d.text,d.src,d.lang);
  if(!path&&(d.text||d.src)){const sp=findPath(C.site,'site',d.text,d.src,d.lang);if(sp&&(panel==='site'||can('site'))){panel='site';path=sp}}
  /* a fixed word nobody changed yet: find it among the defaults */
