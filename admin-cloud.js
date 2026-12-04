@@ -13,7 +13,8 @@ const CLOUD = !!BK.api;
 let me = null, remoteAt = null, bookings = [], bookingFilter = 'new', bookingSearch = '', bookingStream = null;
 
 const STATUS = [
-  ['new', 'جديد', '#fc7d01'], ['contacted', 'اتكلمنا معاه', '#3fa9f5'], ['confirmed', 'مؤكد', '#6fd08f'],
+  ['new', 'جديد', '#fc7d01'], ['contacted', 'اتكلمنا معاه', '#3fa9f5'], ['no_answer', 'مردّش', '#e0b040'], ['waiting', 'مستنيين رده', '#b58cf0'],
+  ['confirmed', 'مؤكد', '#6fd08f'],
   ['done', 'خلص', '#9aa59f'], ['cancelled', 'ملغي', '#ff6b5b']
 ];
 const statusName = s => (STATUS.find(x => x[0] === s) || [s, s])[1];
@@ -34,6 +35,7 @@ const ERRORS = {
   invite_invalid: 'لينك الدعوة ده انتهى أو اتستخدم قبل كده. اطلب لينك جديد من صاحب الموقع.',
   reset_invalid: 'لينك الباسورد ده انتهى أو اتستخدم قبل كده. اطلب لينك جديد من صاحب الموقع.',
   already_member: 'الإيميل ده عضو بالفعل. عدّل صلاحياته من القايمة.', last_owner: 'لازم يفضل صاحب موقع واحد على الأقل.',
+  name_or_phone: 'اكتب الاسم ورقم موبايل صحيح.', not_your_note: 'الملحوظة دي كتبها حد تاني.', bad_assignee: 'الشخص ده مش بيدير الحجوزات.', bad_follow_up: 'الميعاد ده مش مظبوط.',
   bad_email: 'اكتب إيميل صحيح.', bad_file_type: 'نوع الملف ده مش مسموح.', not_signed_in: 'انتهى الدخول. ادخل تاني.'
 };
 const fail = (e, fallback) => {
@@ -281,27 +283,49 @@ function cloudChrome() {
   else if (loadRemote.info) $('statusText').title = 'آخر حفظ: ' + new Date(loadRemote.info.updated_at).toLocaleString('ar-EG') + (loadRemote.info.updated_by_email ? ' · ' + loadRemote.info.updated_by_email : '');
 }
 
-/* ---------- bookings ---------- */
+/* ---------- bookings ----------
+   A list on one side, the open request on the other: status, next follow-up, responsible person,
+   notes and the full history. Every change is one PATCH; the server writes the history. */
+let bookingOpen = null, bookingWho = '', people = [];
+const noteDraft = {}, reminded = new Set();
 async function startBookings() {
-  try { bookings = await api('GET', '/bookings'); } catch (e) {}
-  badge();
+  try { [bookings, people] = await Promise.all([api('GET', '/bookings'), api('GET', '/bookings/people')]); } catch (e) {}
+  if (!bookings.some(b => b.status === 'new') && bookings.length) bookingFilter = bookings.some(isDue) ? 'due' : 'all';
+  badge(); remind(true);
+  if (!startBookings.t) startBookings.t = setInterval(() => { remind(); badge(); }, 30_000);
   /* live updates; the browser reconnects by itself if the connection drops */
   if (bookingStream) bookingStream.close();
   bookingStream = new EventSource(BK.api + '/bookings/stream', { withCredentials: true });
   bookingStream.onmessage = ev => {
     let p; try { p = JSON.parse(ev.data); } catch (e) { return; }
-    if (p.type === 'insert') { if (!bookings.some(b => b.id === p.row.id)) { bookings.unshift(p.row); toast((isAgency(p.row) ? '🔔 طلب إيجنسي جديد من ' : '🔔 طلب حجز جديد من ') + p.row.name); ping(p.row); } }
-    else if (p.type === 'update') { const i = bookings.findIndex(b => b.id === p.row.id); if (i >= 0) bookings[i] = p.row; }
-    else if (p.type === 'delete') bookings = bookings.filter(b => b.id !== p.id);
-    badge(); if (current === 'bookings' && !document.activeElement.closest?.('.bk')) drawBookings();
+    if (p.type === 'insert') { if (!bookings.some(b => b.id === p.row.id)) { bookings.unshift(p.row); if (p.row.source !== 'manual') { toast((isAgency(p.row) ? '🔔 طلب إيجنسي جديد من ' : '🔔 طلب حجز جديد من ') + p.row.name); ping(isAgency(p.row) ? 'طلب إيجنسي جديد' : 'طلب حجز جديد', p.row.name + ' · ' + (p.row.service || '')); } } }
+    else if (p.type === 'update') putBooking(p.row);
+    else if (p.type === 'delete') { bookings = bookings.filter(b => b.id !== p.id); if (bookingOpen === p.id) bookingOpen = null; }
+    badge(); if (current === 'bookings' && !document.querySelector('.bk-form')) drawBookings();
   };
+  /* after a dropped connection, catch up on what was missed */
+  let dropped = false;
+  bookingStream.onerror = () => { dropped = true; };
+  bookingStream.onopen = async () => { if (!dropped) return; dropped = false; try { bookings = await api('GET', '/bookings'); badge(); if (current === 'bookings' && !document.querySelector('.bk-form')) drawBookings(); } catch (e) {} };
 }
-function ping(b) {
-  try { if (Notification.permission === 'granted' && document.hidden) new Notification('طلب حجز جديد', { body: b.name + ' · ' + (b.service || ''), icon: 'img/icon-192.png' }); } catch (e) {}
+function putBooking(row) { const i = bookings.findIndex(b => b.id === row.id); if (i >= 0) bookings[i] = row; else bookings.unshift(row); }
+function ping(title, body) {
+  try { if (Notification.permission === 'granted' && document.hidden) new Notification(title, { body, icon: 'img/icon-192.png' }); } catch (e) {}
+}
+/* follow-ups: due = its time has come; today = later today */
+const endOfDay = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
+const isDue = b => !!b.follow_up_at && new Date(b.follow_up_at) <= new Date();
+const isToday = b => !!b.follow_up_at && !isDue(b) && new Date(b.follow_up_at) <= endOfDay();
+function remind(first) {
+  const due = bookings.filter(b => isDue(b) && !reminded.has(b.id + b.follow_up_at));
+  due.forEach(b => reminded.add(b.id + b.follow_up_at));
+  if (!due.length) return;
+  const t = due.length === 1 ? '⏰ ميعاد متابعة ' + due[0].name : `⏰ عندك ${due.length} متابعات مستنياك`;
+  toast(t); if (!first) ping(t, due.length === 1 ? due[0].phone : ''); if (!first && current === 'bookings' && !document.querySelector('.bk-form')) drawBookings();
 }
 function badge() {
-  const n = bookings.filter(b => b.status === 'new').length;
-  document.querySelectorAll('.bk-badge').forEach(x => { x.textContent = n; x.hidden = !n; });
+  const n = bookings.filter(b => b.status === 'new' || isDue(b)).length;
+  document.querySelectorAll('.bk-badge').forEach(x => { x.textContent = n; x.hidden = !n; x.title = 'جديد أو ميعاد متابعته جه'; });
   document.title = (n ? `(${n}) ` : '') + 'لوحة التحكم · Carrot Production';
 }
 /* requests from the agencies page carry this service name (submit() in agencies.html) */
@@ -310,73 +334,199 @@ const isAgency = b => /^عضوية إيجنسي/.test(b.service || '');
 const agOrder = () => ['الإيجنسي', ...((C.site.agencies || {}).steps || (window.AGENCIES_DEFAULT || {}).steps || []).flatMap(s => (s.fields || []).filter(f => f.key !== 'agency').map(f => (L(f.label) || '').trim().slice(0, 95))), 'قائمة الانتظار'];
 const extraOf = b => { const o = isAgency(b) ? agOrder() : [], at = k => { const i = o.indexOf(k); return i < 0 ? 99 : i; }; return Object.entries(b.extra || {}).sort((x, y) => at(x[0]) - at(y[0])); };
 let bookingKind = 'all';
-const ofKind = b => bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency');
-function drawBookings() {
-  const e = $('edit'); e.innerHTML = '';
-  const h = document.createElement('h2'); h.textContent = 'الحجوزات'; e.appendChild(h);
-  if (CLOUD && !can('bookings')) { e.insertAdjacentHTML('beforeend', '<div class="banner">مش عندك صلاحية تشوف الحجوزات.</div>'); return; }
-  if (!CLOUD) { const p = document.createElement('div'); p.className = 'banner'; p.textContent = 'الحجوزات بتشتغل لما الموقع يكون على السيرفر (الباك إند). لحد كده فورم الحجز في الموقع بيبعت الطلب على واتساب.'; e.appendChild(p); return; }
-  const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'الطلبات اللي جاية من فورم الحجز في الموقع ومن صفحة الإيجنسيز. بتظهر هنا لحظة ما تتبعت.'; e.appendChild(p);
-  const tools = document.createElement('div'); tools.className = 'bk-tools';
-  const kinds = document.createElement('div'); kinds.className = 'choice';
-  [['all', 'كل الطلبات'], ['booking', 'حجوزات'], ['agency', 'إيجنسيز']].forEach(([k, n]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = `${n} (${bookings.filter(x => k === 'all' || isAgency(x) === (k === 'agency')).length})`; b.setAttribute('aria-pressed', String(bookingKind === k));
-    b.onclick = () => { bookingKind = k; drawBookings(); }; kinds.appendChild(b);
-  });
-  const seg = document.createElement('div'); seg.className = 'choice';
-  [['all', 'الكل'], ...STATUS.map(s => [s[0], s[1]])].forEach(([k, n]) => {
-    const c = bookings.filter(b => ofKind(b) && (k === 'all' || b.status === k)).length;
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = `${n} (${c})`; b.setAttribute('aria-pressed', String(bookingFilter === k));
-    b.onclick = () => { bookingFilter = k; drawBookings(); }; seg.appendChild(b);
-  });
-  const q = document.createElement('input'); q.type = 'search'; q.placeholder = 'دوّر بالاسم أو الرقم'; q.value = bookingSearch;
-  q.oninput = () => { bookingSearch = q.value; clearTimeout(q.t); q.t = setTimeout(() => { drawBookings(); const n = $('edit').querySelector('input[type=search]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
-  const csv = document.createElement('button'); csv.className = 'b sm'; csv.textContent = 'تنزيل Excel (CSV)'; csv.onclick = exportCsv;
-  const nt = document.createElement('button'); nt.className = 'b sm'; nt.textContent = 'إشعارات المتصفح';
-  nt.hidden = !('Notification' in window) || Notification.permission === 'granted';
-  nt.onclick = async () => { const r = await Notification.requestPermission(); if (r === 'granted') { nt.hidden = true; toast('هيوصلك إشعار مع كل طلب جديد طول ما الداشبورد مفتوحة.'); } };
-  tools.append(kinds, seg, q, csv, nt); e.appendChild(tools);
-
-  const s = bookingSearch.trim().toLowerCase();
-  const list = bookings.filter(b => ofKind(b) && (bookingFilter === 'all' || b.status === bookingFilter) && (!s || (b.name + ' ' + b.phone + ' ' + (b.extra?.['الإيجنسي'] || '')).toLowerCase().includes(s)));
-  if (!list.length) { const em = document.createElement('div'); em.className = 'empty'; em.textContent = bookings.length ? 'مفيش طلبات هنا.' : 'لسه مفيش طلبات حجز.'; e.appendChild(em); return; }
-  list.forEach(b => e.appendChild(bookingCard(b)));
+const ofKind = b => (bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency')) && (!bookingWho || (bookingWho === '-' ? !b.assignee_email : b.assignee_email === bookingWho));
+const inFilter = (b, f) => f === 'all' || (f === 'due' ? isDue(b) || isToday(b) : f === 'next' ? !!b.follow_up_at && !isDue(b) && !isToday(b) : b.status === f);
+const digits = p => String(p || '').replace(/\D/g, '').slice(-10);
+const waOf = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('00') ? d.slice(2) : d.replace(/^0/, '20'); };
+const who = e => !e ? '' : e === me.email ? 'إنت' : e.split('@')[0];
+const dt = (v, o) => new Date(v).toLocaleString('ar-EG', o || { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+/* "من 5 دقايق", "بعد يومين" */
+function ago(v) {
+  const s = (new Date(v) - Date.now()) / 1000, a = Math.abs(s), f = new Intl.RelativeTimeFormat('ar-EG', { numeric: 'auto' });
+  return a < 60 ? 'دلوقتي' : a < 3600 ? f.format(Math.round(s / 60), 'minute') : a < 86400 ? f.format(Math.round(s / 3600), 'hour') : f.format(Math.round(s / 86400), 'day');
 }
+const followPill = b => !b.follow_up_at ? '' : `<span class="bk-fu${isDue(b) ? ' due' : isToday(b) ? ' today' : ''}">⏰ ${isDue(b) ? 'متأخرة · ' : ''}${esc(ago(b.follow_up_at))}</span>`;
+const lastNote = b => (b.log || []).filter(x => x.t === 'note').slice(-1)[0];
+const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const btn = (txt, fn, cls = 'b sm') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
+
+/* one change to one request */
+async function patchBooking(b, v, msg) {
+  try { putBooking(await api('PATCH', '/bookings/' + b.id, v)); badge(); if (msg) toast(msg); drawBookings(); return true; }
+  catch (e) { toast('منفعش: ' + fail(e, ''), true); return false; }
+}
+
+function drawBookings() {
+  const e = $('edit');
+  /* a redraw (a live update, a click) keeps the scroll and whatever is being typed */
+  const oldList = e.querySelector('.bk-list'), listY = oldList ? oldList.scrollTop : 0, y = e.scrollTop, act = document.activeElement, keepId = act && e.contains(act) ? act.id : '', sel = keepId && 'selectionStart' in act && act.type !== 'datetime-local' ? [act.selectionStart, act.selectionEnd] : null;
+  e.innerHTML = '';
+  if (CLOUD && !can('bookings')) { e.append(h('h2', '', 'الحجوزات'), h('div', 'banner', 'مش عندك صلاحية تشوف الحجوزات.')); return; }
+  if (!CLOUD) { e.append(h('h2', '', 'الحجوزات'), h('div', 'banner', 'الحجوزات بتشتغل لما الموقع يكون على السيرفر (الباك إند). لحد كده فورم الحجز في الموقع بيبعت الطلب على واتساب.')); return; }
+  const manage = can('bookings', 'manage');
+
+  const top = h('div', 'bk-top'); top.append(h('h2', '', 'الحجوزات والعملاء'));
+  if (manage) top.append(btn('+ ضيف عميل', () => bookingForm(), 'b main'));
+  top.append(btn('تنزيل Excel (CSV)', exportCsv));
+  if ('Notification' in window && Notification.permission !== 'granted') top.append(btn('🔔 فعّل الإشعارات', async () => { const r = await Notification.requestPermission(); if (r === 'granted') { toast('هيوصلك إشعار مع كل طلب جديد وكل ميعاد متابعة طول ما الداشبورد مفتوحة.'); drawBookings(); } }));
+  e.append(top);
+
+  const base = bookings.filter(ofKind), count = f => base.filter(b => inFilter(b, f)).length;
+  const cards = h('div', 'bk-cards'); cards.setAttribute('role', 'group');
+  [['new', 'طلبات جديدة', 'محدش كلمهم لسه'], ['due', 'متابعة النهارده', base.filter(isDue).length ? base.filter(isDue).length + ' ميعادها عدّى' : 'مفيش حاجة متأخرة'], ['next', 'متابعات جاية', 'من بكرة وبعده'], ['confirmed', 'مؤكدين', 'حجوزات ماشية']].forEach(([k, t, s]) => {
+    const c = btn('', () => { bookingFilter = k; drawBookings(); }, 'bk-card' + (k === 'due' && base.some(isDue) ? ' hot' : '')); c.setAttribute('aria-pressed', String(bookingFilter === k));
+    c.innerHTML = `<b>${count(k)}</b><span>${t}</span><small>${esc(s)}</small>`; cards.append(c);
+  });
+  e.append(cards);
+
+  const tools = h('div', 'bk-tools');
+  const pick = (id, label, opts, val, fn) => { const s = h('select'); s.id = id; s.setAttribute('aria-label', label); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = val; s.onchange = () => { fn(s.value); drawBookings(); }; tools.append(s); };
+  const q = h('input'); q.type = 'search'; q.id = 'bkQ'; q.placeholder = 'دوّر بالاسم أو الرقم أو في الملحوظات'; q.value = bookingSearch;
+  q.oninput = () => { bookingSearch = q.value; clearTimeout(drawBookings.t); drawBookings.t = setTimeout(drawBookings, 220); };
+  tools.append(q);
+  pick('bkS', 'الحالة', [['all', `كل الحالات (${base.length})`], ['due', `متابعة النهارده (${count('due')})`], ['next', `متابعات جاية (${count('next')})`], ...STATUS.map(s => [s[0], `${s[1]} (${count(s[0])})`])], bookingFilter, v => { bookingFilter = v; });
+  pick('bkK', 'النوع', [['all', 'حجوزات وإيجنسيز'], ['booking', 'حجوزات بس'], ['agency', 'إيجنسيز بس']], bookingKind, v => { bookingKind = v; });
+  if (people.length > 1) pick('bkW', 'المسؤول', [['', 'كل المسؤولين'], ['-', 'من غير مسؤول'], ...people.map(p => [p, p === me.email ? 'بتوعي أنا' : who(p)])], bookingWho, v => { bookingWho = v; });
+  e.append(tools);
+
+  const s = bookingSearch.trim().toLowerCase(), sd = /^[\d+ ()-]{4,}$/.test(s) ? s.replace(/\D/g, '').replace(/^(00)?20(?=1)/, '').replace(/^0/, '') : '';
+  const hay = b => [b.name, b.phone, b.service, b.location, b.message, ...Object.values(b.extra || {}), ...(b.log || []).filter(x => x.t === 'note').map(x => x.text)].join(' ').toLowerCase();
+  /* a search looks through every status */
+  let list = base.filter(b => s ? hay(b).includes(s) || (sd && digits(b.phone).includes(sd)) : inFilter(b, bookingFilter));
+  if (!s && ['due', 'next'].includes(bookingFilter)) list = list.sort((a, b) => new Date(a.follow_up_at) - new Date(b.follow_up_at));
+  const open = bookings.find(b => b.id === bookingOpen) || null;
+
+  const wrap = h('div', 'bk-wrap' + (open ? ' has-open' : '')), col = h('div', 'bk-list'); wrap.append(col);
+  if (!list.length) col.append(h('div', 'empty', s ? 'مفيش حد بالكلام ده.' : bookings.length ? 'مفيش طلبات هنا.' : 'لسه مفيش طلبات حجز.'));
+  list.slice(0, 300).forEach(b => {
+    const st = STATUS.find(x => x[0] === b.status) || STATUS[0], n = lastNote(b), r = btn('', () => { bookingOpen = b.id; drawBookings(); if (matchMedia('(max-width:1000px)').matches) $('edit').scrollTop = 0; }, 'bk-item');
+    r.style.setProperty('--c', st[2]); r.setAttribute('aria-current', String(b.id === bookingOpen));
+    r.innerHTML = `<span class="l1"><b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><time>${esc(ago(b.created_at))}</time></span>
+      <span class="l2">${esc([b.service, b.location].filter(Boolean).join(' · ') || b.phone)}</span>
+      <span class="l3"><i class="pill" style="--c:${st[2]}">${esc(st[1])}</i>${followPill(b)}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}</span>
+      ${n ? `<span class="l4">📝 ${esc(n.text)}</span>` : ''}`;
+    col.append(r);
+  });
+  if (list.length > 300) col.append(h('div', 'empty', `ظاهر أول 300 من ${list.length}. دوّر بالاسم أو الرقم عشان توصل للباقي.`));
+  const side = h('div', 'bk-side'); side.append(open ? bookingCard(open) : h('div', 'empty', 'دوس على أي عميل عشان تشوف تفاصيله وتتابعه.')); wrap.append(side);
+  e.append(wrap);
+  col.scrollTop = listY; e.scrollTop = y;
+  const f = keepId && $(keepId); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(...sel); } catch (x) {} }
+}
+
+const localInput = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const inDays = (n, hour) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(hour, 0, 0, 0); return d; };
+/* the first WhatsApp words depend on where the request stands */
+const waText = b => { const a = 'أهلاً ' + b.name.split(' ')[0] + '، معاك ' + (C.site.brand || 'Carrot Production') + ' ', t = isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك';
+  return a + ({ no_answer: 'حاولنا نكلمك بخصوص ' + t + '، تحب نكلمك إمتى؟', waiting: 'بنتابع معاك بخصوص ' + t + '، وصلت لقرار؟', confirmed: 'بنأكد معاك الحجز' + (b.preferred_date ? ' يوم ' + [b.preferred_date, b.preferred_time].filter(Boolean).join(' ') : '') + '، مستنيينك', done: 'شكراً إنك صوّرت معانا، رأيك يهمنا' }[b.status] || 'بخصوص ' + t); };
+const QUICK = [['كلمته ومردّش', 'no_answer'], ['اتكلمنا واتفقنا', 'contacted'], ['هيفكر ويرد', 'waiting'], ['عايز يأجّل', null], ['السعر عالي عليه', null]];
+const FIELD_AR = { name: 'الاسم', phone: 'الموبايل', service: 'الخدمة', location: 'اللوكيشن', preferred_date: 'اليوم', preferred_time: 'الوقت', message: 'الرسالة' };
+function logLine(x) {
+  if (x.t === 'status') return `غيّر الحالة من «${statusName(x.from)}» لـ «${statusName(x.to)}»`;
+  if (x.t === 'follow') return x.to ? 'حدد متابعة ' + dt(x.to) : 'قفل المتابعة';
+  if (x.t === 'assign') return x.to ? 'المسؤول بقى ' + who(x.to) : 'شال المسؤول';
+  if (x.t === 'edit') return 'عدّل ' + String(x.text || '').split(',').map(k => FIELD_AR[k] || k).join('، ');
+  return x.t === 'created' ? 'ضاف العميل' : '';
+}
+
 function bookingCard(b) {
-  const d = document.createElement('article'); d.className = 'bk st-' + b.status;
-  const phone = String(b.phone || ''), waNum = phone.replace(/\D/g, '').replace(/^0/, '20');
-  const st = STATUS.find(x => x[0] === b.status) || STATUS[0];
-  d.innerHTML = `<header><b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><span class="pill" style="--c:${st[2]}">${esc(st[1])}</span><time>${esc(new Date(b.created_at).toLocaleString('ar-EG'))}</time></header>
-    <div class="bk-grid">
-      <span><small>الموبايل</small><a href="tel:${esc(phone)}" dir="ltr">${esc(phone)}</a></span>
-      ${b.service ? `<span><small>الخدمة</small>${esc(b.service)}</span>` : ''}
-      ${b.location ? `<span><small>اللوكيشن</small>${esc(b.location)}</span>` : ''}
-      ${b.preferred_date || b.preferred_time ? `<span><small>الميعاد</small>${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' · '))}</span>` : ''}
-    </div>
-    ${b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : ''}
-    ${b.extra && Object.keys(b.extra).length ? `<div class="bk-grid">${extraOf(b).map(([k, v]) => `<span><small>${esc(k)}</small>${/^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v)}</span>`).join('')}</div>` : ''}
-    <div class="bk-row"><a class="b sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum)}?text=${encodeURIComponent('أهلاً ' + b.name + '، معاك Carrot Production بخصوص ' + (isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك'))}">كلّمه على واتساب</a>
-      ${can('bookings', 'manage') ? `<select aria-label="الحالة">${STATUS.map(s => `<option value="${s[0]}"${s[0] === b.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select>` : ''}
-      ${can('bookings_delete') ? '<button class="b sm danger" type="button">امسح</button>' : ''}</div>
-    ${can('bookings', 'manage') ? `<textarea placeholder="ملاحظات داخلية (العميل مش بيشوفها)" rows="2">${esc(b.notes || '')}</textarea>` : b.notes ? `<p class="bk-msg">📝 ${esc(b.notes)}</p>` : ''}
-    ${b.handled_by_email ? `<small class="bk-by">آخر تعديل: ${esc(b.handled_by_email)}</small>` : ''}`;
-  const patch = async v => {
-    try { Object.assign(b, await api('PATCH', '/bookings/' + b.id, v)); badge(); toast('اتحفظ'); }
-    catch (e) { toast('منفعش: ' + fail(e, ''), true); }
-  };
-  const sel = d.querySelector('select'); if (sel) sel.onchange = async ev => { await patch({ status: ev.target.value }); drawBookings(); };
-  const ta = d.querySelector('textarea'); if (ta) ta.onchange = () => patch({ notes: ta.value.slice(0, 2000) });
-  const del = d.querySelector('.danger'); if (del) del.onclick = async () => {
-    if (!confirm('تمسح طلب ' + b.name + ' نهائياً؟ مش هينفع يرجع.')) return;
-    try { await api('DELETE', '/bookings/' + b.id); bookings = bookings.filter(x => x.id !== b.id); badge(); drawBookings(); }
-    catch (e) { toast('منفعش: ' + fail(e, ''), true); }
-  };
+  const d = h('article', 'bk'), manage = can('bookings', 'manage'), phone = String(b.phone || ''), agency = isAgency(b);
+  const head = h('header'); head.append(btn('‹ رجوع للقايمة', () => { bookingOpen = null; drawBookings(); }, 'b sm bk-back'));
+  head.insertAdjacentHTML('beforeend', `<div><h3>${esc(b.name)}${agency && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</h3><small>${b.source === 'manual' ? 'اتضاف بإيدكم' : agency ? 'من صفحة الإيجنسيز' : 'من فورم الموقع'} · ${esc(dt(b.created_at))}</small></div>`);
+  d.append(head);
+  const acts = h('div', 'bk-row');
+  acts.innerHTML = `<a class="b main" target="_blank" rel="noopener" href="https://wa.me/${esc(waOf(phone))}?text=${encodeURIComponent(waText(b))}">واتساب</a><a class="b" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">اتصل <span dir="ltr">${esc(phone)}</span></a>`;
+  acts.append(btn('انسخ الرقم', async () => { try { await navigator.clipboard.writeText(phone); toast('الرقم اتنسخ'); } catch (e) { toast(phone); } }));
+  d.append(acts);
+
+  /* status */
+  const sec = t => { const x = h('section', 'bk-sec'); x.append(h('h4', '', t)); d.append(x); return x; };
+  const s1 = sec('الحالة'), chips = h('div', 'bk-chips');
+  STATUS.forEach(s => { const c = btn(s[1], () => { if (b.status !== s[0]) patchBooking(b, { status: s[0] }); }, 'bk-chip'); c.style.setProperty('--c', s[2]); c.setAttribute('aria-pressed', String(b.status === s[0])); c.disabled = !manage; chips.append(c); });
+  s1.append(chips);
+
+  /* next follow-up */
+  const s2 = sec('المتابعة الجاية');
+  if (b.follow_up_at) s2.insertAdjacentHTML('beforeend', `<p class="bk-next${isDue(b) ? ' due' : ''}">⏰ <b>${esc(dt(b.follow_up_at))}</b> <span>${esc(ago(b.follow_up_at))}</span></p>`);
+  else if (!manage) s2.append(h('p', 'bk-none', 'مفيش ميعاد متابعة.'));
+  if (manage) {
+    const row = h('div', 'bk-row'), set = t => patchBooking(b, { follow_up_at: t ? t.toISOString() : null }, t ? 'هنفكّرك ' + dt(t) : 'المتابعة اتقفلت');
+    if (b.follow_up_at) row.append(btn('✓ تمت المتابعة', () => set(null), 'b sm ok'));
+    const in2 = new Date(Date.now() + 2 * 36e5); in2.setSeconds(0, 0);
+    [['بعد ساعتين', in2], ['بكرة', inDays(1, 14)], ['بعد 3 أيام', inDays(3, 14)], ['بعد أسبوع', inDays(7, 14)]].forEach(([t, v]) => row.append(btn(t, () => set(v))));
+    const i = h('input'); i.type = 'datetime-local'; i.id = 'bkFollow'; i.setAttribute('aria-label', 'ميعاد تاني'); if (b.follow_up_at) i.value = localInput(new Date(b.follow_up_at));
+    const ok = btn('حدد', () => { if (i.value) set(new Date(i.value)); else i.focus(); }); row.append(i, ok); s2.append(row);
+  }
+
+  /* notes and history */
+  const s3 = sec('الملحوظات');
+  if (manage) {
+    const ta = h('textarea'); ta.id = 'bkNote'; ta.rows = 2; ta.maxLength = 2000; ta.placeholder = 'اكتب اللي حصل مع العميل (هو مش بيشوفها)'; ta.value = noteDraft[b.id] || ''; ta.oninput = () => { noteDraft[b.id] = ta.value; };
+    const save = async () => { const t = ta.value.trim(); if (!t) { ta.focus(); return; } delete noteDraft[b.id]; ta.value = ''; if (!await patchBooking(b, { note: t }, 'الملحوظة اتحفظت')) { noteDraft[b.id] = t; const x = $('bkNote'); if (x) x.value = t; } };
+    ta.onkeydown = ev => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); save(); } };
+    const row = h('div', 'bk-row'); row.append(btn('احفظ الملحوظة', save, 'b sm main'));
+    QUICK.forEach(([t, st]) => row.append(btn(t, () => patchBooking(b, { note: t, ...(st && st !== b.status ? { status: st } : {}) }, 'اتسجلت'), 'b sm quick')));
+    s3.append(ta, row);
+  }
+  const tl = h('ul', 'bk-log');
+  [...(b.log || [])].reverse().forEach(x => {
+    const li = h('li', x.t === 'note' ? 'note' : ''); li.innerHTML = `${x.t === 'note' ? `<p>${esc(x.text)}</p>` : `<span>${esc(logLine(x))}</span>`}<small>${esc([who(x.by), dt(x.at)].filter(Boolean).join(' · '))}</small>`;
+    if (x.t === 'note' && manage && (me.role === 'owner' || x.by === me.email)) { const del = btn('✕', async () => { if (!confirm('تمسح الملحوظة دي؟')) return; try { putBooking(await api('DELETE', `/bookings/${b.id}/notes/${x.id}`)); drawBookings(); } catch (e) { toast('منفعش: ' + fail(e, ''), true); } }, 'x'); del.setAttribute('aria-label', 'امسح الملحوظة'); li.append(del); }
+    tl.append(li);
+  });
+  if (!(b.log || []).length) tl.append(h('li', 'none', 'لسه مفيش ملحوظات.'));
+  s3.append(tl);
+
+  /* what the client asked for */
+  const s4 = sec('تفاصيل الطلب');
+  const url = v => /^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v);
+  const info = [['الخدمة', b.service], ['اللوكيشن', b.location], ['الميعاد المطلوب', [b.preferred_date, b.preferred_time].filter(Boolean).join(' · ')], ...extraOf(b)].filter(x => x[1]);
+  s4.insertAdjacentHTML('beforeend', (info.length ? `<div class="bk-grid">${info.map(([k, v]) => `<span><small>${esc(k)}</small><i>${url(String(v))}</i></span>`).join('')}</div>` : '') + (b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : '') + (!info.length && !b.message ? '<p class="bk-none">مفيش تفاصيل.</p>' : ''));
+  const foot = h('div', 'bk-row');
+  if (manage) {
+    foot.append(btn('عدّل البيانات', () => bookingForm(b)));
+    const w = h('select'); w.id = 'bkWho'; w.setAttribute('aria-label', 'المسؤول'); w.add(new Option('من غير مسؤول', '')); [...new Set([...people, b.assignee_email].filter(Boolean))].forEach(p => w.add(new Option('المسؤول: ' + who(p), p))); w.value = b.assignee_email || ''; w.onchange = () => patchBooking(b, { assignee_email: w.value || null }, 'اتحفظ'); foot.append(w);
+  } else if (b.assignee_email) foot.append(h('small', '', 'المسؤول: ' + who(b.assignee_email)));
+  if (can('bookings_delete')) foot.append(btn('امسح الطلب', async () => {
+    if (!confirm('تمسح طلب ' + b.name + ' وكل ملحوظاته نهائياً؟ مش هينفع يرجع.')) return;
+    try { await api('DELETE', '/bookings/' + b.id); bookings = bookings.filter(x => x.id !== b.id); bookingOpen = null; badge(); drawBookings(); } catch (e) { toast('منفعش: ' + fail(e, ''), true); }
+  }, 'b sm danger'));
+  s4.append(foot);
+
+  /* the same client's other requests */
+  const others = bookings.filter(x => x.id !== b.id && digits(x.phone).length >= 7 && digits(x.phone) === digits(b.phone));
+  if (others.length) { const s5 = sec('طلبات تانية لنفس العميل'); others.forEach(x => s5.append(btn(`${dt(x.created_at, { day: 'numeric', month: 'short', year: 'numeric' })} · ${x.service || 'من غير خدمة'} · ${statusName(x.status)}`, () => { bookingOpen = x.id; drawBookings(); }, 'bk-other'))); }
   return d;
 }
+
+/* add a client by hand, or correct a request */
+function bookingForm(b) {
+  const m = modal(b ? 'تعديل بيانات ' + b.name : 'عميل جديد'), f = h('form', 'body bk-form'), v = b || {}, services = [...new Set(bookings.map(x => x.service).filter(Boolean))].slice(0, 40), locs = (C.sections.rooms?.rooms || []).flatMap(r => (r.locs || []).map(l => L(l.name))).filter(Boolean);
+  const one = (k, l, o = {}) => `<label>${l}${o.req ? ' *' : ''}<input name="${k}" value="${esc(v[k] || '')}" maxlength="${o.max || 200}"${o.req ? ' required' : ''}${o.type ? ` type="${o.type}"` : ''}${o.dir ? ` dir="${o.dir}"` : ''}${o.list ? ` list="${o.list}"` : ''}></label>`;
+  f.innerHTML = `<div class="two">${one('name', 'الاسم', { req: 1, max: 80 })}${one('phone', 'الموبايل', { req: 1, max: 20, type: 'tel', dir: 'ltr' })}</div>
+    <div class="two">${one('service', 'الخدمة', { list: 'bkSv' })}${one('location', 'اللوكيشن', { list: 'bkLc' })}</div>
+    <div class="two">${one('preferred_date', 'يوم التصوير', { max: 20, type: !v.preferred_date || /^\d{4}-\d\d-\d\d$/.test(v.preferred_date) ? 'date' : 'text' })}${one('preferred_time', 'الوقت', { max: 40 })}</div>
+    <label>${b ? 'رسالة العميل' : 'العميل عايز إيه'}<textarea name="message" rows="2" maxlength="1000">${esc(v.message || '')}</textarea></label>
+    ${b ? '' : '<label>ملحوظة<textarea name="note" rows="2" maxlength="2000"></textarea></label><label>نتابعه إمتى<input type="datetime-local" name="follow_up_at"></label>'}
+    <datalist id="bkSv">${services.map(s => `<option value="${esc(s)}">`).join('')}</datalist><datalist id="bkLc">${locs.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <p class="gnote" hidden></p><button class="b main" type="submit">${b ? 'احفظ' : 'ضيف العميل'}</button>`;
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const d = Object.fromEntries(new FormData(f)), err = f.querySelector('.gnote'), go = f.querySelector('[type=submit]');
+    d.phone = d.phone.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).trim(); if (d.follow_up_at) d.follow_up_at = new Date(d.follow_up_at).toISOString();
+    if (d.name.trim().length < 2 || !/^[0-9+() -]{7,20}$/.test(d.phone)) { err.textContent = 'اكتب الاسم ورقم موبايل صحيح.'; err.hidden = false; return; }
+    go.disabled = true;
+    try { const row = await api(b ? 'PATCH' : 'POST', b ? '/bookings/' + b.id : '/bookings/manual', d); putBooking(row); bookingOpen = row.id; if (!b) { bookingSearch = ''; bookingKind = 'all'; bookingWho = ''; bookingFilter = 'all'; } m.close(); badge(); drawBookings(); toast(b ? 'اتحفظ' : 'العميل اتضاف'); }
+    catch (e) { go.disabled = false; err.textContent = 'منفعش: ' + fail(e, ''); err.hidden = false; }
+  };
+  m.box.append(f); f.querySelector('input').focus();
+}
+
 function exportCsv() {
-  const cols = [['created_at', 'التاريخ'], ['name', 'الاسم'], ['phone', 'الموبايل'], ['service', 'الخدمة'], ['location', 'اللوكيشن'], ['preferred_date', 'اليوم'], ['preferred_time', 'الوقت'], ['message', 'الرسالة'], ['extra', 'أسئلة زيادة'], ['status', 'الحالة'], ['notes', 'ملاحظات']];
-  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const rows = [cols.map(c => q(c[1])).join(',')].concat(bookings.map(b => cols.map(([k]) => q(k === 'extra' ? extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ') : k === 'status' ? statusName(b[k]) : k === 'created_at' ? new Date(b[k]).toLocaleString('ar-EG') : b[k])).join(',')));
+  const notes = b => (b.log || []).filter(x => x.t === 'note').map(x => dt(x.at, { day: 'numeric', month: 'numeric' }) + ' ' + who(x.by) + ': ' + x.text).join(' | ');
+  const cols = [['التاريخ', b => new Date(b.created_at).toLocaleString('ar-EG')], ['الاسم', b => b.name], ['الموبايل', b => b.phone], ['الخدمة', b => b.service], ['اللوكيشن', b => b.location], ['اليوم', b => b.preferred_date], ['الوقت', b => b.preferred_time], ['الرسالة', b => b.message], ['أسئلة زيادة', b => extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ')], ['الحالة', b => statusName(b.status)], ['المتابعة الجاية', b => b.follow_up_at ? new Date(b.follow_up_at).toLocaleString('ar-EG') : ''], ['المسؤول', b => b.assignee_email], ['الملحوظات', notes]];
+  /* a cell that starts like a formula is kept as plain text when Excel opens it */
+  const q = v => { v = String(v == null ? '' : v); if (/^[=@\t\r]|^[+-](?![\d ()+-]*$)/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  const rows = [cols.map(c => q(c[0])).join(',')].concat(bookings.map(b => cols.map(c => q(c[1](b))).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = 'carrot-bookings-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }

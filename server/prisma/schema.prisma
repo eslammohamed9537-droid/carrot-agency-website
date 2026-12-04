@@ -82,11 +82,20 @@ model Booking {
   extra          Json?
   lang           String?
   status         String   @default("new")
+  /// the single note of the first version; moved into "log"
   notes          String?
+  /// when to contact the client again
+  followUpAt     DateTime? @map("follow_up_at")
+  assigneeEmail  String?  @map("assignee_email")
+  /// "form" (the site) or "manual" (added by the team)
+  source         String   @default("form")
+  /// notes and changes, oldest first: [{ id, at, by, t, ... }]
+  log            Json     @default("[]")
   handledByEmail String?  @map("handled_by_email")
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@index([phone, createdAt])
   @@index([createdAt])
+  @@index([followUpAt])
   @@map("bookings")
 }

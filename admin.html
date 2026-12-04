@@ -46,6 +46,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 .prev{border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:#070a09}
 @media (max-width:1100px){.app{grid-template-columns:220px 1fr}.prev{display:none}.app.show-prev .prev{display:flex;position:fixed;inset:56px 0 0 0;z-index:20}}
 @media (max-width:700px){.app{grid-template-columns:1fr}.side{border:0;border-bottom:1px solid var(--line);max-height:220px}}
+.menu-tgl{display:none}
+/* phones: bookings and team get the whole screen; the sections list opens with the menu button */
+@media (max-width:700px){.who{flex-wrap:wrap;min-width:0}body:has(.app.wide) .bar{padding:8px 12px}body:has(.app.wide) .bar>.b:not(.menu-tgl):not(.main),body:has(.app.wide) .bar>.b.main:disabled,body:has(.app.wide) .bar .status,body:has(.app.wide):not(:has(.show-side)) .who{display:none!important}body:has(.app.wide) .bar h1{margin-inline-end:auto}body:has(.app.wide) .menu-tgl{display:inline-flex}.app.wide:not(.show-side) .side{display:none}.app.wide.show-side .side{max-height:none}.app.wide.show-side .edit{display:none}.app.wide .edit{padding:14px 12px 60px}.app.wide{grid-template-rows:minmax(0,1fr)}}
 .only-narrow{display:none}@media (max-width:1100px){.only-narrow{display:inline-flex}}
 
 /* sections list */
@@ -171,22 +174,29 @@ textarea.code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:140
 .bk-badge{background:var(--carrot);color:#1a0b00;font-weight:700;font-size:11.5px;border-radius:999px;padding:0 7px;margin-inline-start:6px}
 .app.wide{grid-template-columns:240px 1fr}.app.wide .prev{display:none!important}
 @media (max-width:700px){.app.wide{grid-template-columns:1fr}}
-.bk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-.bk-tools input[type=search]{flex:1;min-width:180px;width:auto}
-.bk{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px 16px;margin-bottom:10px;border-inline-start:4px solid var(--line-2)}
-.bk.st-new{border-inline-start-color:var(--carrot)}.bk.st-confirmed{border-inline-start-color:var(--leaf-hi)}.bk.st-cancelled{opacity:.7}
-.bk header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.bk header b{font:700 16px var(--display)}
-.bk header time{margin-inline-start:auto;color:var(--muted);font-size:12.5px}
 .pill{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
-.bk-grid{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}
-.bk-grid span{display:flex;flex-direction:column;font-size:14px}.bk-grid small{color:var(--muted);font-size:11.5px}
-.bk-grid a{color:var(--ink)}
-.bk-msg{background:var(--panel-2);border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:14px;white-space:pre-wrap}
-.bk-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.bk-row a.b{text-decoration:none}.bk-row select{width:auto}
-.bk textarea{min-height:44px;font-size:13.5px}
-.bk-by{color:var(--muted);font-size:11.5px}
+.bk-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.bk-top h2{margin:0;margin-inline-end:auto}
+.bk-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.bk-card{display:grid;text-align:start;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);cursor:pointer}.bk-card b{font:700 26px/1 var(--display)}.bk-card span{font-weight:600;font-size:14px}.bk-card small{color:var(--muted);font-size:12px}.bk-card[aria-pressed=true]{border-color:var(--carrot);box-shadow:0 0 0 1px var(--carrot)}.bk-card.hot b,.bk-card.hot small{color:#ff8a6b}
+.bk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.bk-tools input[type=search]{flex:1;min-width:200px;width:auto}.bk-tools select{width:auto}
+.bk-wrap{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:14px;align-items:start}
+.bk-list{display:grid;gap:8px;max-height:calc(100vh - 120px);overflow:auto;position:sticky;top:0;padding:2px;align-content:start}
+.bk-item{display:grid;gap:5px;text-align:start;padding:11px 13px;border:1px solid var(--line);border-inline-start:4px solid var(--c);border-radius:12px;background:var(--panel);cursor:pointer;min-width:0}.bk-item:hover{background:var(--panel-2)}.bk-item[aria-current=true]{background:var(--panel-2);border-color:var(--carrot);border-inline-start-color:var(--c)}
+.bk-item .l1{display:flex;gap:8px;align-items:baseline}.bk-item .l1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.bk-item time,.bk-item .l2,.bk-item em{color:var(--muted);font-size:12.5px;font-style:normal}.bk-item .l2,.bk-item .l4{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bk-item .l3{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bk-item .pill{font-style:normal}.bk-item .l4{font-size:13px}
+.bk-fu{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line-2)}.bk-fu.today{border-color:var(--carrot);color:var(--carrot)}.bk-fu.due{background:#b3361f;border-color:#b3361f;color:#fff}
+.bk{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px 18px}.bk header{display:flex;gap:10px;align-items:center;margin-bottom:12px}.bk h3{margin:0;font:700 20px/1.3 var(--display);overflow-wrap:anywhere}.bk header small{color:var(--muted);font-size:12.5px}.bk-back{display:none}
+.bk-sec{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:8px}.bk-sec h4{margin:0 0 9px;font-size:13.5px;color:var(--muted);font-weight:600}
+.bk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.bk-chip{border:1px solid var(--line-2);background:var(--panel-2);border-radius:999px;padding:6px 13px;font-size:13.5px;cursor:pointer}.bk-chip:hover:enabled{border-color:var(--c)}.bk-chip[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#10130f;font-weight:700}.bk-chip:disabled{cursor:default}
+.bk-next{margin:0 0 9px;padding:9px 12px;border-radius:10px;background:var(--panel-2);font-size:14.5px}.bk-next span{color:var(--muted);font-size:13px}.bk-next.due{background:#4a1a10}.bk-next.due span{color:#ffb39f}.bk-none{color:var(--muted);margin:0 0 8px;font-size:14px}
+.bk-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.bk-row a.b{text-decoration:none}.bk-row select,.bk-row input{width:auto}.bk input[type=datetime-local],.bk-form input{color-scheme:dark}.bk input[type=datetime-local]{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:4px 8px;font-size:13.5px;color:var(--ink)}.bk .b.ok{background:var(--leaf-hi);color:#0d1a12;box-shadow:none;font-weight:700}
+.bk textarea{min-height:58px;font-size:14px;margin-bottom:8px}
+.bk-log{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:7px}.bk-log li{position:relative;font-size:13px;color:var(--muted);padding-inline-start:14px}.bk-log li:not(.note):not(.none)::before{content:"";position:absolute;inset-inline-start:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--line-2)}.bk-log small{margin-inline-start:8px;font-size:11.5px;opacity:.85}.bk-log .note{background:var(--panel-2);border-radius:10px;padding:9px 12px;padding-inline-end:34px;color:var(--ink);font-size:14.5px}.bk-log .note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.bk-log .note small{margin:0;color:var(--muted)}.bk-log .x{position:absolute;inset-inline-end:6px;top:6px;border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 6px}.bk-log .x:hover{color:#ff6b5b}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 18px;margin-bottom:10px}.bk-grid span{display:flex;flex-direction:column;font-size:14px;min-width:0}.bk-grid i{font-style:normal;overflow-wrap:anywhere}.bk-grid small{color:var(--muted);font-size:11.5px}.bk-grid a{color:var(--ink)}
+.bk-msg{background:var(--panel-2);border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bk-other{display:block;width:100%;text-align:start;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;font-size:13.5px}
+.bk-form{display:grid;gap:12px}.bk-form label{display:grid;gap:5px;font-size:13.5px}.bk-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:1000px){.bk-wrap{grid-template-columns:minmax(0,1fr)}.bk-list{position:static;max-height:none}.bk-side>.empty{display:none}.bk-wrap.has-open .bk-list,.edit:has(.bk-wrap.has-open)>:is(.bk-top,.bk-cards,.bk-tools){display:none}.bk-back{display:inline-flex}}
+@media (max-width:700px){.bk-cards{grid-template-columns:1fr 1fr}.bk-form .two{grid-template-columns:1fr}.bk{padding:14px}.bk-tools select{flex:1}}
 .edit .empty{padding:30px;text-align:center;color:var(--muted)}
 .mbox .grid .file{position:relative}
 .mbox .grid .file>button:first-child{width:100%}
@@ -266,6 +276,7 @@ details.group>summary small{color:var(--muted);font:400 12px var(--body)}
   <button class="b" id="backupsBtn" title="رجّع نسخة قديمة من المحتوى">النسخ القديمة</button>
   <button class="b" id="importBtn" title="افتح ملف content.js من جهازك">استيراد</button>
   <button class="b" id="downloadBtn" title="لو البراوزر مش بيدعم الحفظ المباشر">تنزيل content.js</button>
+  <button class="b menu-tgl" type="button" onclick="$('app').classList.toggle('show-side')">☰ القايمة</button>
   <button class="b main" id="saveBtn" disabled>حفظ</button>
 </div>
 
@@ -990,7 +1001,7 @@ let editShown='';
 function drawEdit(){
  /* redrawing the same panel (a choice, a moved item) must not jump to its top */
  const panelKey=()=>current+(current==='agencies'?'/'+agTab:''),e=$('edit'),keep=editShown===panelKey()?e.scrollTop:0;editShown=panelKey();e.innerHTML='';
- $('app').classList.toggle('wide',current==='bookings'||current==='team');
+ $('app').classList.remove('show-side');$('app').classList.toggle('wide',current==='bookings'||current==='team');
  if(current==='bookings'){drawBookings();return}
  if(current==='team'){drawTeam();return}
  const allowed=current==='site'||current==='agencies'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);

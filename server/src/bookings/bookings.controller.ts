@@ -1,20 +1,22 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, MessageEvent, NotFoundException, Param, ParseIntPipe, Patch, Post, Sse } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpException, MessageEvent, NotFoundException, Param, ParseIntPipe, Patch, Post, Sse } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Observable, Subject, interval, map, merge } from 'rxjs';
-import type { Booking } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { Prisma, type Booking } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { isObj, optStr } from '../common/util';
 import { Admin, CurrentMe } from '../auth/auth.guard';
-import type { Me } from '../auth/perms';
+import { can, type Me } from '../auth/perms';
 
-const STATUSES = ['new', 'contacted', 'confirmed', 'done', 'cancelled'];
+const STATUSES = ['new', 'contacted', 'no_answer', 'waiting', 'confirmed', 'done', 'cancelled'];
 const PHONE_RE = /^[0-9+() -]{7,20}$/;
 
 /* the dashboard uses the same field names as before (snake_case) */
 const out = (b: Booking) => ({
   id: b.id, created_at: b.createdAt, name: b.name, phone: b.phone, service: b.service, location: b.location,
   preferred_date: b.preferredDate, preferred_time: b.preferredTime, message: b.message, lang: b.lang,
-  extra: b.extra, status: b.status, notes: b.notes, handled_by_email: b.handledByEmail,
+  extra: b.extra, status: b.status, handled_by_email: b.handledByEmail,
+  follow_up_at: b.followUpAt, assignee_email: b.assigneeEmail, source: b.source, log: b.log,
 });
 
 /* answers to the owner's extra questions: up to 40, short text only */
@@ -26,6 +28,29 @@ function cleanExtra(v: unknown) {
     if (key && s) out[key] = s;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/* one line of a booking's history */
+interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created'; text?: string; from?: string | null; to?: string | null }
+const entry = (me: Me, t: Entry['t'], more: Partial<Entry> = {}): Entry => ({ id: randomUUID().slice(0, 8), at: new Date().toISOString(), by: me.email, t, ...more });
+const KEEP_LOG = 500;
+
+/* what the team may correct in a request; [field in the API, column, longest] */
+const DETAILS = [['name', 'name', 80], ['phone', 'phone', 20], ['service', 'service', 200], ['location', 'location', 200],
+  ['preferred_date', 'preferredDate', 20], ['preferred_time', 'preferredTime', 40], ['message', 'message', 1000]] as const;
+
+function details(b: any, all: boolean) {
+  const data: Record<string, string | null> = {};
+  for (const [k, col, max] of DETAILS) if (all || b?.[k] !== undefined) data[col] = optStr(b?.[k], max, k);
+  if ('phone' in data) data.phone = (data.phone || '').replace(/[^\d+() -]/g, '');
+  if (('name' in data && (data.name || '').length < 2) || ('phone' in data && !PHONE_RE.test(data.phone || ''))) throw new BadRequestException('name_or_phone');
+  return data;
+}
+function when(v: unknown): Date | null {
+  if (v == null || v === '') return null;
+  const d = typeof v === 'string' ? new Date(v) : new Date(NaN);
+  if (isNaN(+d) || d.getFullYear() < 2020 || d.getFullYear() > 2100) throw new BadRequestException('bad_follow_up');
+  return d;
 }
 
 @Controller('api/bookings')
@@ -62,7 +87,24 @@ export class BookingsController {
 
   @Get() @Admin('bookings_view')
   async list() {
-    return (await this.db.booking.findMany({ orderBy: { createdAt: 'desc' }, take: 500 })).map(out);
+    return (await this.db.booking.findMany({ orderBy: { createdAt: 'desc' }, take: 3000 })).map(out);
+  }
+
+  /* who can be made responsible for a request: everyone who manages bookings */
+  @Get('people') @Admin('bookings_view')
+  async people() {
+    const all = await this.db.admin.findMany({ include: { user: { select: { email: true } } }, orderBy: { createdAt: 'asc' } });
+    return all.filter(a => can({ id: a.userId, email: a.user.email, role: a.role as Me['role'], perms: a.perms as any }, 'bookings_manage')).map(a => a.user.email);
+  }
+
+  /* a client who called or wrote on WhatsApp, added by the team */
+  @Post('manual') @HttpCode(201) @Admin('bookings_manage')
+  async manual(@CurrentMe() me: Me, @Body() b: any) {
+    const log = [entry(me, 'created')], note = optStr(b?.note, 2000, 'note');
+    if (note) log.push(entry(me, 'note', { text: note }));
+    const row = await this.db.booking.create({ data: { ...details(b, true), source: 'manual', assigneeEmail: me.email, handledByEmail: me.email, followUpAt: when(b?.follow_up_at), log } as any });
+    this.events.next({ type: 'insert', row: out(row) });
+    return out(row);
   }
 
   /* Server-Sent Events: the dashboard keeps this open and gets each change as it happens */
@@ -74,18 +116,55 @@ export class BookingsController {
     );
   }
 
-  @Patch(':id') @Admin('bookings_manage')
-  async update(@CurrentMe() me: Me, @Param('id', ParseIntPipe) id: number, @Body() b: any) {
-    const data: any = { handledByEmail: me.email };
-    if (b?.status !== undefined) {
-      if (!STATUSES.includes(b.status)) throw new BadRequestException('bad_status');
-      data.status = b.status;
-    }
-    if (b?.notes !== undefined) data.notes = optStr(b.notes, 2000, 'notes');
-    const row = await this.db.booking.update({ where: { id }, data }).catch(() => null);
-    if (!row) throw new NotFoundException();
+  /* change one booking with its row locked, so two people writing at once both keep their lines */
+  private async change(id: number, fn: (row: Booking, log: Entry[]) => Promise<any> | any) {
+    const row = await this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT id FROM bookings WHERE id = ${id} FOR UPDATE`;
+      const old = await tx.booking.findUnique({ where: { id } });
+      if (!old) throw new NotFoundException();
+      const log = [...((Array.isArray(old.log) ? old.log : []) as unknown as Entry[])];
+      const data = await fn(old, log);
+      return tx.booking.update({ where: { id }, data: { ...data, log: log.slice(-KEEP_LOG) as unknown as Prisma.InputJsonValue } });
+    });
     this.events.next({ type: 'update', row: out(row) });
     return out(row);
+  }
+
+  /* status, follow-up date, responsible person, corrected details, and/or a new note; every change is written in the history */
+  @Patch(':id') @Admin('bookings_manage')
+  async update(@CurrentMe() me: Me, @Param('id', ParseIntPipe) id: number, @Body() b: any) {
+    if (b?.status !== undefined && !STATUSES.includes(b.status)) throw new BadRequestException('bad_status');
+    const note = optStr(b?.note, 2000, 'note'), edit = details(b, false), follow = b?.follow_up_at === undefined ? undefined : when(b.follow_up_at);
+    const assignee = b?.assignee_email === undefined ? undefined : optStr(b.assignee_email, 260, 'assignee');
+    if (assignee && !(await this.people()).includes(assignee)) throw new BadRequestException('bad_assignee');
+    return this.change(id, (old, log) => {
+      const data: any = { handledByEmail: me.email };
+      const edited = DETAILS.filter(([, col]) => col in edit && (edit[col] ?? null) !== (old[col] ?? null));
+      if (edited.length) { Object.assign(data, edit); log.push(entry(me, 'edit', { text: edited.map(e => e[0]).join(',') })); }
+      if (b?.status !== undefined && b.status !== old.status) {
+        data.status = b.status; log.push(entry(me, 'status', { from: old.status, to: b.status }));
+        /* nothing left to follow up */
+        if (['done', 'cancelled'].includes(b.status) && follow === undefined) data.followUpAt = null;
+      }
+      if (follow !== undefined && (follow ? +follow : 0) !== (old.followUpAt ? +old.followUpAt : 0)) {
+        data.followUpAt = follow; log.push(entry(me, 'follow', { to: follow ? follow.toISOString() : null }));
+      }
+      if (assignee !== undefined && assignee !== old.assigneeEmail) { data.assigneeEmail = assignee; log.push(entry(me, 'assign', { to: assignee })); }
+      if (note) log.push(entry(me, 'note', { text: note }));
+      return data;
+    });
+  }
+
+  /* a note can be removed by whoever wrote it, or an owner */
+  @Delete(':id/notes/:note') @Admin('bookings_manage')
+  async removeNote(@CurrentMe() me: Me, @Param('id', ParseIntPipe) id: number, @Param('note') note: string) {
+    return this.change(id, (_old, log) => {
+      const i = log.findIndex(e => e.id === note && e.t === 'note');
+      if (i < 0) throw new NotFoundException();
+      if (me.role !== 'owner' && log[i].by !== me.email) throw new ForbiddenException('not_your_note');
+      log.splice(i, 1);
+      return {};
+    });
   }
 
   @Delete(':id') @HttpCode(204) @Admin('bookings_delete')

@@ -154,7 +154,8 @@ test('bookings: view, manage, delete, live stream', async () => {
   const r = await fetch(API + '/api/bookings/stream', { headers: { cookie: desk.cookie }, signal: ctl.signal });
   assert.equal(r.status, 200);
   const reader = r.body.getReader(); let got = '';
-  const upd = await owner.call('PATCH', '/api/bookings/' + list.data[0].id, { status: 'confirmed', notes: 'call at 5' });
+  const upd = await owner.call('PATCH', '/api/bookings/' + list.data[0].id, { status: 'confirmed', note: 'call at 5' });
+  assert.deepEqual(upd.data.log.map(e => e.t), ['status', 'note']);
   assert.equal(upd.data.handled_by_email, 'owner@test.local');
   while (!/confirmed/.test(got)) got += new TextDecoder().decode((await reader.read()).value);
   ctl.abort();
@@ -163,6 +164,33 @@ test('bookings: view, manage, delete, live stream', async () => {
   assert.equal((await owner.call('PATCH', '/api/team/admins/' + deskId, { perms: { bookings: 'manage', bookings_delete: true } })).status, 200);
   assert.equal((await desk.call('PATCH', '/api/bookings/' + list.data[1].id, { status: 'bogus' })).status, 400);
   assert.equal((await desk.call('DELETE', '/api/bookings/' + list.data[1].id)).status, 204, 'desk deletes after the upgrade');
+});
+
+test('bookings: follow-up, responsible person, history, manual requests', async () => {
+  assert.equal((await anon.call('POST', '/api/bookings/manual', { name: 'Ali', phone: '01055556666' })).status, 401);
+  assert.equal((await writer.call('POST', '/api/bookings/manual', { name: 'Ali', phone: '01055556666' })).status, 403);
+  assert.equal((await desk.call('POST', '/api/bookings/manual', { name: 'A', phone: '1' })).status, 400);
+  const at = new Date(Date.now() + 864e5).toISOString();
+  const b = (await desk.call('POST', '/api/bookings/manual', { name: 'Ali', phone: '01055556666', note: 'called us', follow_up_at: at })).data;
+  assert.equal(b.source, 'manual'); assert.equal(b.follow_up_at, at); assert.deepEqual(b.log.map(e => e.t), ['created', 'note']);
+  const people = (await desk.call('GET', '/api/bookings/people')).data;
+  assert.ok(people.includes('owner@test.local') && !people.includes('writer@test.local'));
+  const P = (c, body) => c.call('PATCH', '/api/bookings/' + b.id, body);
+  assert.equal((await P(desk, { assignee_email: 'nobody@test.local' })).status, 400);
+  assert.equal((await P(desk, { follow_up_at: 'soon' })).status, 400);
+  assert.equal((await P(desk, { phone: 'x' })).status, 400);
+  let r = (await P(owner, { assignee_email: 'owner@test.local', status: 'no_answer', name: 'Aly', note: 'try again' })).data;
+  assert.deepEqual(r.log.slice(2).map(e => e.t), ['edit', 'status', 'assign', 'note']); assert.equal(r.name, 'Aly');
+  /* notes written at the same moment are all kept */
+  await Promise.all([1, 2, 3, 4].map(i => P(i % 2 ? owner : desk, { note: 'n' + i })));
+  r = (await owner.call('GET', '/api/bookings')).data.find(x => x.id === b.id);
+  assert.equal(r.log.filter(e => /^n\d$/.test(e.text)).length, 4);
+  const ownersNote = r.log.find(e => e.text === 'try again').id, deskNote = r.log.find(e => e.text === 'called us').id;
+  assert.equal((await desk.call('DELETE', `/api/bookings/${b.id}/notes/${ownersNote}`)).status, 403, 'not your note');
+  assert.equal((await owner.call('DELETE', `/api/bookings/${b.id}/notes/${deskNote}`)).status, 200);
+  r = (await P(desk, { status: 'done' })).data;
+  assert.equal(r.follow_up_at, null, 'a finished request needs no follow-up');
+  assert.equal((await owner.call('DELETE', '/api/bookings/' + b.id)).status, 204);
 });
 
 test('media: upload, list, refuse wrong types, delete', async () => {

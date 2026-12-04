@@ -10,6 +10,7 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "cli": "node dist/cli.js",
     "test": "node --test --test-concurrency=1 test/api.test.mjs",
+    "test:local": "node scripts/test.mjs",
     "local": "node scripts/local.mjs"
   },
   "dependencies": {
