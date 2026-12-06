@@ -137,12 +137,14 @@ test('booking form: validation, honeypot, per-phone limit', async () => {
   assert.equal((await anon.call('POST', '/api/bookings', { name: 'A', phone: '1' })).status, 400);
   assert.equal((await anon.call('POST', '/api/bookings', { name: 'Bot', phone: '01000000000', website: 'x' })).status, 201);
   for (let i = 0; i < 3; i++) assert.equal((await anon.call('POST', '/api/bookings', { name: 'Mona', phone: '01011112222', service: 'Reels', preferred_date: '2026-12-01', extra: i ? undefined : { 'عدد الأشخاص': '3', ['x'.repeat(300)]: 'y'.repeat(3000), bad: { nested: 1 } } })).status, 201);
+  assert.equal((await anon.call('POST', '/api/bookings', { name: 'Hany', phone: '01033334444', came_from: { channel: 'فيسبوك', utm_campaign: 'dec', evil: 'x', ref: 5 } })).status, 201);
   assert.equal((await anon.call('POST', '/api/bookings', { name: 'Mona', phone: '01011112222' })).status, 429, '4th from the same phone in an hour');
 });
 
 test('bookings: view, manage, delete, live stream', async () => {
   const list = await desk.call('GET', '/api/bookings');
-  assert.equal(list.data.length, 3, 'honeypot booking was not stored');
+  assert.equal(list.data.length, 4, 'honeypot booking was not stored');
+  assert.deepEqual(list.data.find(b => b.name === 'Hany').came_from, { channel: 'فيسبوك', utm_campaign: 'dec' }, 'only known source keys, text only');
   const withExtra = list.data.find(b => b.extra);
   assert.equal(withExtra.extra['عدد الأشخاص'], '3', 'extra answers kept');
   assert.ok(Object.keys(withExtra.extra).every(k => k.length <= 100) && Object.values(withExtra.extra).every(v => typeof v === 'string' && v.length <= 1000), 'extra answers trimmed, objects dropped');
@@ -190,6 +192,13 @@ test('bookings: follow-up, responsible person, history, manual requests', async 
   assert.equal((await owner.call('DELETE', `/api/bookings/${b.id}/notes/${deskNote}`)).status, 200);
   r = (await P(desk, { status: 'done' })).data;
   assert.equal(r.follow_up_at, null, 'a finished request needs no follow-up');
+  /* why it was lost, and where the client came from */
+  r = (await P(desk, { status: 'cancelled', lost_reason: 'السعر' })).data;
+  assert.equal(r.lost_reason, 'السعر'); assert.equal(r.log.at(-1).t, 'lost');
+  assert.equal((await P(desk, { lost_reason: 'x'.repeat(300) })).status, 400);
+  r = (await P(desk, { channel: 'مكالمة' })).data;
+  assert.equal(r.came_from.channel, 'مكالمة'); assert.equal(r.log.at(-1).t, 'from');
+  r = (await P(desk, { channel: null })).data; assert.equal(r.came_from, null);
   assert.equal((await owner.call('DELETE', '/api/bookings/' + b.id)).status, 204);
 });
 

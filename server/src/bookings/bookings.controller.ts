@@ -17,6 +17,7 @@ const out = (b: Booking) => ({
   preferred_date: b.preferredDate, preferred_time: b.preferredTime, message: b.message, lang: b.lang,
   extra: b.extra, status: b.status, handled_by_email: b.handledByEmail,
   follow_up_at: b.followUpAt, assignee_email: b.assigneeEmail, source: b.source, log: b.log,
+  came_from: b.cameFrom, lost_reason: b.lostReason,
 });
 
 /* answers to the owner's extra questions: up to 40, short text only */
@@ -30,8 +31,17 @@ function cleanExtra(v: unknown) {
   return Object.keys(out).length ? out : undefined;
 }
 
+/* where the visitor came from, sent by the page: known keys only, short text */
+const FROM_KEYS = ['channel', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'ref', 'page', 'click'];
+function cleanFrom(v: unknown) {
+  if (!isObj(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const k of FROM_KEYS) { const s = typeof v[k] === 'string' ? (v[k] as string).trim().slice(0, 200) : ''; if (s) out[k] = s; }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /* one line of a booking's history */
-interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created'; text?: string; from?: string | null; to?: string | null }
+interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created' | 'lost' | 'from'; text?: string; from?: string | null; to?: string | null }
 const entry = (me: Me, t: Entry['t'], more: Partial<Entry> = {}): Entry => ({ id: randomUUID().slice(0, 8), at: new Date().toISOString(), by: me.email, t, ...more });
 const KEEP_LOG = 500;
 
@@ -78,7 +88,7 @@ export class BookingsController {
         service: optStr(b.service, 200, 'service'), location: optStr(b.location, 200, 'location'),
         preferredDate: optStr(b.preferred_date, 20, 'date'), preferredTime: optStr(b.preferred_time, 40, 'time'),
         message: optStr(b.message, 1000, 'message'), lang: b.lang === 'en' ? 'en' : 'ar',
-        extra: cleanExtra(b.extra),
+        extra: cleanExtra(b.extra), cameFrom: cleanFrom(b.came_from),
       },
     });
     this.events.next({ type: 'insert', row: out(row) });
@@ -102,7 +112,7 @@ export class BookingsController {
   async manual(@CurrentMe() me: Me, @Body() b: any) {
     const log = [entry(me, 'created')], note = optStr(b?.note, 2000, 'note');
     if (note) log.push(entry(me, 'note', { text: note }));
-    const row = await this.db.booking.create({ data: { ...details(b, true), source: 'manual', assigneeEmail: me.email, handledByEmail: me.email, followUpAt: when(b?.follow_up_at), log } as any });
+    const row = await this.db.booking.create({ data: { ...details(b, true), source: 'manual', cameFrom: cleanFrom(b?.came_from), lostReason: optStr(b?.lost_reason, 200, 'lost_reason'), assigneeEmail: me.email, handledByEmail: me.email, followUpAt: when(b?.follow_up_at), log } as any });
     this.events.next({ type: 'insert', row: out(row) });
     return out(row);
   }
@@ -136,6 +146,9 @@ export class BookingsController {
     if (b?.status !== undefined && !STATUSES.includes(b.status)) throw new BadRequestException('bad_status');
     const note = optStr(b?.note, 2000, 'note'), edit = details(b, false), follow = b?.follow_up_at === undefined ? undefined : when(b.follow_up_at);
     const assignee = b?.assignee_email === undefined ? undefined : optStr(b.assignee_email, 260, 'assignee');
+    const lost = b?.lost_reason === undefined ? undefined : optStr(b.lost_reason, 200, 'lost_reason');
+    /* the team can say where a client came from (a call, a friend...) when the page could not tell */
+    const channel = b?.channel === undefined ? undefined : optStr(b.channel, 60, 'channel');
     if (assignee && !(await this.people()).includes(assignee)) throw new BadRequestException('bad_assignee');
     return this.change(id, (old, log) => {
       const data: any = { handledByEmail: me.email };
@@ -150,6 +163,14 @@ export class BookingsController {
         data.followUpAt = follow; log.push(entry(me, 'follow', { to: follow ? follow.toISOString() : null }));
       }
       if (assignee !== undefined && assignee !== old.assigneeEmail) { data.assigneeEmail = assignee; log.push(entry(me, 'assign', { to: assignee })); }
+      if (lost !== undefined && lost !== old.lostReason) { data.lostReason = lost; log.push(entry(me, 'lost', { to: lost })); }
+      if (channel !== undefined) {
+        const from = isObj(old.cameFrom) ? { ...(old.cameFrom as Record<string, string>) } : {};
+        if ((from.channel || null) !== channel) {
+          if (channel) from.channel = channel; else delete from.channel;
+          data.cameFrom = Object.keys(from).length ? from : Prisma.DbNull; log.push(entry(me, 'from', { from: (old.cameFrom as any)?.channel || null, to: channel }));
+        }
+      }
       if (note) log.push(entry(me, 'note', { text: note }));
       return data;
     });

@@ -523,7 +523,7 @@ async function submit(e){
  const body={website:$('website').value,name:get('name'),phone,lang:LANG,service:('عضوية إيجنسي'+(get('tier')?' · '+get('tier'):'')).slice(0,200),message:get('why')},x={};
  list.filter(a=>a.v&&!['name','phone','tier','why'].includes(a.f.key)).forEach(a=>{let k=(a.f.key==='agency'?'الإيجنسي':AR(a.f.label)||'سؤال').trim().slice(0,95),n=2;const base=k;while(k in x)k=base+' '+n++;x[k]=a.v});
  if(waitlist())x['قائمة الانتظار']='أيوه';
- body.extra=x;
+ body.extra=x;body.came_from={...FROM,at:undefined};
  const text=[body.service,'الاسم: '+body.name,'الموبايل: '+phone,...Object.entries(x).map(a=>a.join(': ')),body.message].filter(Boolean).join('\n');
  const done=()=>{sent={name:body.name,agency:get('agency')||body.name,phone,wa:wa(text)};drawDone();$('formCard').scrollIntoView({behavior:still?'auto':'smooth',block:'start'})};
  if(PREVIEW)return done();
@@ -536,6 +536,23 @@ async function submit(e){
   done();
  }catch(err){$('go').disabled=false;$('go').textContent=ctaText();say(u(err.message==='many'?'f_many':'f_err'))}
 }
+/* where this visitor came from: ad link tags (utm_*, fbclid, gclid, ttclid) or the site they clicked from.
+   The first visit with tags is kept for 30 days, so a visitor from an ad who books days later still counts. */
+function cameFrom(){
+ const K='carrot_from',q=new URLSearchParams(location.search),o={};let saved=null;
+ try{saved=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+ ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(k=>{const v=q.get(k);if(v)o[k]=v.slice(0,200)});
+ const click=q.get('gclid')||q.get('gbraid')||q.get('wbraid')?'gclid':q.get('fbclid')?'fbclid':q.get('ttclid')?'ttclid':'';if(click)o.click=click;
+ try{const h=document.referrer&&new URL(document.referrer).hostname;if(h&&h!==location.hostname)o.ref=h.replace(/^www\./,'')}catch(e){}
+ if(!Object.keys(o).length)return saved&&Date.now()-saved.at<30*864e5?saved:{channel:'direct'};
+ const s=(o.utm_source||o.ref||'').toLowerCase(),has=r=>r.test(s);
+ o.channel=has(/instagram|^ig$/)?'instagram':has(/facebook|^fb$|^m\.me$|messenger/)?'facebook':has(/tiktok/)?'tiktok':has(/youtube|youtu\.be/)?'youtube':has(/google/)?'google':has(/whatsapp|wa\.me/)?'whatsapp':has(/snapchat/)?'snapchat':has(/^t\.co$|twitter|^x\.com$|^x$/)?'x':has(/linkedin|lnkd/)?'linkedin':has(/bing/)?'bing':
+  s?s.slice(0,60):click==='gclid'?'google':click==='fbclid'?'facebook':click==='ttclid'?'tiktok':'direct';
+ o.page=location.pathname.slice(0,200);o.at=Date.now();
+ if(!PREVIEW)try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}
+ return o;
+}
+const FROM=cameFrom();
 function drawDone(){
  if(!$('formCard'))return;
  const fill=(o,m)=>H(o).replace(/\{(\w+)\}/g,(s,k)=>m[k]==null?s:m[k]),m={name:esc(sent.name.split(' ')[0]),agency:'<b>'+esc(sent.agency)+'</b>',phone:'<span dir="ltr">'+esc(sent.phone)+'</span>'};

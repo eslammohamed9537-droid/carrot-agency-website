@@ -334,7 +334,7 @@ const isAgency = b => /^عضوية إيجنسي/.test(b.service || '');
 const agOrder = () => ['الإيجنسي', ...((C.site.agencies || {}).steps || (window.AGENCIES_DEFAULT || {}).steps || []).flatMap(s => (s.fields || []).filter(f => f.key !== 'agency').map(f => (L(f.label) || '').trim().slice(0, 95))), 'قائمة الانتظار'];
 const extraOf = b => { const o = isAgency(b) ? agOrder() : [], at = k => { const i = o.indexOf(k); return i < 0 ? 99 : i; }; return Object.entries(b.extra || {}).sort((x, y) => at(x[0]) - at(y[0])); };
 let bookingKind = 'all';
-const ofKind = b => (bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency')) && (!bookingWho || (bookingWho === '-' ? !b.assignee_email : b.assignee_email === bookingWho));
+const ofKind = b => (!bookingFrom || chOf(b) === bookingFrom) && (bookingKind === 'all' || isAgency(b) === (bookingKind === 'agency')) && (!bookingWho || (bookingWho === '-' ? !b.assignee_email : b.assignee_email === bookingWho));
 const inFilter = (b, f) => f === 'all' || (f === 'due' ? isDue(b) || isToday(b) : f === 'next' ? !!b.follow_up_at && !isDue(b) && !isToday(b) : b.status === f);
 const digits = p => String(p || '').replace(/\D/g, '').slice(-10);
 const waOf = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('00') ? d.slice(2) : d.replace(/^0/, '20'); };
@@ -356,10 +356,136 @@ async function patchBooking(b, v, msg) {
   catch (e) { toast('منفعش: ' + fail(e, ''), true); return false; }
 }
 
+/* ---------- where clients come from, why requests are lost, and the columns view ----------
+   came_from is written by the page (cameFrom() in index.html / agencies.html) or set by the team. */
+const CHANNELS = { facebook: 'فيسبوك', instagram: 'إنستجرام', tiktok: 'تيك توك', google: 'جوجل', youtube: 'يوتيوب', whatsapp: 'واتساب', snapchat: 'سناب شات', x: 'X (تويتر)', linkedin: 'لينكد إن', bing: 'Bing',
+  direct: 'فتح الموقع على طول', call: 'مكالمة تليفون', friend: 'معرفة / ترشيح', walkin: 'جه الاستوديو', manual: 'اتضاف بإيدكم', unknown: 'مش معروف (طلب قديم)' };
+const TEAM_CHANNELS = ['call', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'google', 'friend', 'walkin'];
+const chOf = b => (b.came_from && b.came_from.channel) || (b.source === 'manual' ? 'manual' : 'unknown');
+const chName = c => CHANNELS[c] || c;
+const isAd = b => { const f = b.came_from || {}; return /cpc|ppc|paid|\bads?\b|sponsor/i.test(f.utm_medium || '') || f.click === 'gclid' || f.click === 'ttclid'; };
+const fromText = b => { const f = b.came_from || {}; return [chName(chOf(b)), isAd(b) ? 'إعلان' : '', f.utm_campaign ? 'حملة: ' + f.utm_campaign : '', f.utm_content || ''].filter(Boolean).join(' · '); };
+const LOST = ['السعر', 'الميعاد مش مناسب', 'اختار مكان تاني', 'مبقاش يرد', 'أجّل التصوير', 'كان بيسأل بس'];
+let bookingFrom = '', boardDraggedAt = 0, boardDrag = null;
+let bookingView = (() => { try { return localStorage.getItem('carrot_bk_view') || 'list'; } catch (e) { return 'list'; } })();
+
+/* asks why a request was lost: a reason, '' for none, or false when the change is called off */
+function askLost(b) {
+  return new Promise(res => {
+    const m = modal('ليه طلب ' + b.name + ' اتلغى؟'); let done = false;
+    const end = v => { if (done) return; done = true; removeEventListener('keydown', esc_); m.close(); res(v); };
+    const esc_ = e => { if (e.key === 'Escape') end(false); };
+    addEventListener('keydown', esc_); m.head.querySelector('button').onclick = () => end(false); m.box.parentNode.onclick = e => { if (e.target === m.box.parentNode) end(false); };
+    const body = h('div', 'body bk-lost'), chips = h('div', 'bk-chips'), other = h('input'); let pick = '';
+    body.append(h('p', 'bk-none', 'اختار السبب، وبعد كام أسبوع هتعرف من التقرير إنتو بتخسروا العملاء ليه.'));
+    LOST.forEach(t => { const c = btn(t, () => { pick = t; other.value = ''; [...chips.children].forEach(x => x.setAttribute('aria-pressed', String(x === c))); }, 'bk-chip'); c.style.setProperty('--c', '#ff6b5b'); c.setAttribute('aria-pressed', 'false'); chips.append(c); });
+    other.placeholder = 'أو اكتب سبب تاني'; other.maxLength = 200; other.oninput = () => { pick = ''; [...chips.children].forEach(x => x.setAttribute('aria-pressed', 'false')); };
+    const row = h('div', 'bk-row');
+    row.append(btn('سجّل الإلغاء', () => { const v = other.value.trim() || pick; if (!v) { toast('اختار سبب، أو دوس «من غير سبب»', true); return; } end(v); }, 'b main'), btn('من غير سبب', () => end('')));
+    body.append(chips, other, row); m.box.append(body);
+  });
+}
+/* every status change goes through here, so a cancel always asks why */
+async function setStatus(b, s) {
+  if (s === b.status) return;
+  const v = { status: s };
+  if (s === 'cancelled') { const r = await askLost(b); if (r === false) { drawBookings(); return; } if (r) v.lost_reason = r; }
+  else if (b.lost_reason) v.lost_reason = null;
+  return patchBooking(b, v, s === 'cancelled' ? 'اتسجل الإلغاء' + (v.lost_reason ? ': ' + v.lost_reason : '') : 'بقى: ' + statusName(s));
+}
+
+/* columns: one per status. Drag a card to another column (hold it a moment on a phone) */
+function drawBoard(list, manage) {
+  const board = h('div', 'bk-board');
+  STATUS.forEach(([k, t, c]) => {
+    const items = list.filter(b => b.status === k), col = h('section', 'bk-col'); col.dataset.s = k; col.style.setProperty('--c', c);
+    col.innerHTML = `<header><b>${esc(t)}</b><span>${items.length}</span></header>`;
+    const drop = h('div', 'bk-drop');
+    items.slice(0, 100).forEach(b => drop.append(boardTile(b)));
+    if (items.length > 100) drop.append(h('div', 'bk-empty', `و${items.length - 100} تانيين. دوّر بالاسم عشان توصلهم.`));
+    if (!items.length) drop.append(h('div', 'bk-empty', manage ? 'اسحب طلب هنا' : 'مفيش'));
+    col.append(drop); board.append(col);
+  });
+  if (manage) board.dataset.drag = '1';
+  board.addEventListener('contextmenu', e => { if (e.target.closest('.bk-tile')) e.preventDefault(); });
+  return board;
+}
+function boardTile(b) {
+  const r = h('div', 'bk-tile'); r.tabIndex = 0; r.dataset.id = b.id; r.setAttribute('role', 'button');
+  r.innerHTML = `<b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><small>${esc([b.service, b.location].filter(Boolean).join(' · ') || b.phone)}</small>
+    <span class="l3">${followPill(b)}${b.preferred_date ? `<em>📅 ${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' '))}</em>` : ''}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}</span>
+    ${b.status === 'cancelled' && b.lost_reason ? `<span class="lost">✕ ${esc(b.lost_reason)}</span>` : ''}<span class="l5"><em>${esc(chName(chOf(b)))}${isAd(b) ? ' · إعلان' : ''}</em><time>${esc(ago(b.created_at))}</time></span>`;
+  const open = () => { bookingOpen = b.id; drawBookings(); $('edit').scrollTop = 0; };
+  r.onclick = () => { if (Date.now() - boardDraggedAt > 400) open(); };
+  r.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } };
+  return r;
+}
+/* one set of listeners for every board drawn: the mouse moves after a few pixels, a finger after holding 0.35 s */
+(() => {
+  let d = null;
+  const start = () => {
+    const r = d.t.getBoundingClientRect(); d.on = true; d.dx = d.x - r.left; d.dy = d.y - r.top;
+    d.g = d.t.cloneNode(true); d.g.classList.add('bk-ghost'); d.g.style.width = r.width + 'px'; document.body.append(d.g);
+    d.t.classList.add('bk-lifted'); d.board.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+    move(d.x, d.y);
+  };
+  const move = (x, y) => {
+    d.x = x; d.y = y; if (!d.on) return;
+    d.g.style.transform = `translate(${x - d.dx}px,${y - d.dy}px) rotate(-2deg)`;
+    const el = document.elementFromPoint(x, y), c = el && el.closest('.bk-col');
+    if (c !== d.over) { if (d.over) d.over.classList.remove('over'); d.over = c; if (c) c.classList.add('over'); }
+    const br = d.board.getBoundingClientRect(); d.edge = x < br.left + 46 ? -1 : x > br.right - 46 ? 1 : 0;
+    if (d.edge && !d.raf) { const dd = d, step = () => { if (d !== dd || !dd.edge) { dd.raf = 0; return; } dd.board.scrollLeft += dd.edge * 12; dd.raf = requestAnimationFrame(step); }; d.raf = requestAnimationFrame(step); }
+  };
+  const end = drop => {
+    if (!d) return; const x = d; d = null; clearTimeout(x.timer); boardDrag = null;
+    if (!x.on) return;
+    boardDraggedAt = Date.now(); x.g.remove(); x.t.classList.remove('bk-lifted'); x.board.classList.remove('dragging'); if (x.over) x.over.classList.remove('over');
+    const s = drop && x.over && x.over.dataset.s, b = bookings.find(z => z.id === +x.t.dataset.id);
+    if (s && b && s !== b.status) { x.over.querySelector('.bk-drop').prepend(x.t); setStatus(b, s); }
+  };
+  const tileAt = ev => { const t = ev.target.closest && ev.target.closest('.bk-tile'), board = t && t.closest('.bk-board'); return board && board.dataset.drag ? [t, board] : null; };
+  addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse' || ev.button) return; const f = tileAt(ev); if (f) { d = { t: f[0], board: f[1], x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }; boardDrag = d; } });
+  addEventListener('pointermove', ev => { if (!d || ev.pointerType !== 'mouse') return; if (!d.on && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 6) { d.x = ev.clientX; d.y = ev.clientY; start(); } if (d.on) { ev.preventDefault(); move(ev.clientX, ev.clientY); } });
+  addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse') end(true); });
+  addEventListener('touchstart', ev => {
+    if (ev.touches.length !== 1) { end(false); return; } const f = tileAt(ev); if (!f) return; const p = ev.touches[0];
+    d = { t: f[0], board: f[1], x: p.clientX, y: p.clientY, x0: p.clientX, y0: p.clientY, touch: true }; boardDrag = d; d.timer = setTimeout(() => { if (d && !d.on) start(); }, 350);
+  }, { passive: true });
+  addEventListener('touchmove', ev => { if (!d || !d.touch) return; const p = ev.touches[0]; if (!d.on) { if (Math.hypot(p.clientX - d.x0, p.clientY - d.y0) > 10) end(false); return; } ev.preventDefault(); move(p.clientX, p.clientY); }, { passive: false });
+  addEventListener('touchend', () => { if (d && d.touch) end(true); });
+  addEventListener('touchcancel', () => { if (d && d.touch) end(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && d) end(false); });
+})();
+
+/* where clients came from and why requests were lost, for a chosen period */
+function bookingReport() {
+  const m = modal('العملاء جايين منين، وليه بيتلغوا'), body = h('div', 'body bk-rep'); m.box.append(body);
+  let days = 30;
+  const draw = () => {
+    const since = days ? Date.now() - days * 864e5 : 0, all = bookings.filter(b => +new Date(b.created_at) >= since);
+    const won = b => ['confirmed', 'done'].includes(b.status), lost = b => b.status === 'cancelled';
+    const group = key => { const g = new Map(); all.forEach(b => { const k = key(b); if (!k) return; const r = g.get(k) || { n: 0, w: 0, l: 0 }; r.n++; if (won(b)) r.w++; if (lost(b)) r.l++; g.set(k, r); }); return [...g].sort((a, b) => b[1].n - a[1].n); };
+    const table = (title, rows) => rows.length ? `<h4>${title}</h4><div class="tw"><table><thead><tr><th></th><th>طلبات</th><th>اتأكدوا</th><th>اتلغوا</th><th>نسبة التأكيد</th></tr></thead><tbody>${rows.map(([k, r]) => `<tr><td>${esc(k)}</td><td>${r.n}</td><td>${r.w}</td><td>${r.l}</td><td>${Math.round(r.w * 100 / r.n)}%</td></tr>`).join('')}</tbody></table></div>` : '';
+    const reasons = new Map(); all.filter(lost).forEach(b => { const k = b.lost_reason || 'من غير سبب'; reasons.set(k, (reasons.get(k) || 0) + 1); });
+    const rs = [...reasons].sort((a, b) => b[1] - a[1]), top = rs.length ? rs[0][1] : 1;
+    body.innerHTML = `<div class="bk-chips" id="repDays"></div><p class="bk-none">${all.length} طلب في الفترة دي: ${all.filter(won).length} اتأكدوا، ${all.filter(lost).length} اتلغوا.</p>`
+      + table('جايين منين', group(b => chName(chOf(b)) + (isAd(b) ? ' · إعلان' : '')))
+      + table('الحملات (من لينكات الإعلانات)', group(b => b.came_from && b.came_from.utm_campaign))
+      + `<h4>أسباب الإلغاء</h4>` + (rs.length ? `<div class="bars">${rs.map(([k, n]) => `<div><span>${esc(k)}</span><i><u style="width:${Math.max(4, n * 100 / top)}%"></u></i><b>${n}</b></div>`).join('')}</div>` : '<p class="bk-none">مفيش طلبات اتلغت في الفترة دي.</p>')
+      + `<details class="tip"><summary>إزاي أعرف أنهي إعلان جاب الحجز؟</summary><p>الموقع بيعرف لوحده لو العميل جه من فيسبوك أو إنستجرام أو تيك توك أو جوجل. عشان يعرف كمان إن ده <b>إعلان</b> واسم الحملة، حط الكلام ده في خانة <b>URL parameters</b> في إعلانات ميتا:</p><code dir="ltr">utm_source=facebook&amp;utm_medium=paid&amp;utm_campaign={{campaign.name}}</code><p>ولأي لينك تاني (بايو، إنفلونسر) زوّد في آخره مثلاً <code dir="ltr">?utm_source=instagram&amp;utm_campaign=bio</code>.</p></details>`;
+    const row = body.querySelector('#repDays');
+    [[7, 'آخر 7 أيام'], [30, 'آخر 30 يوم'], [90, 'آخر 3 شهور'], [0, 'من الأول']].forEach(([v, t]) => { const c = btn(t, () => { days = v; draw(); }, 'bk-chip'); c.style.setProperty('--c', 'var(--carrot)'); c.setAttribute('aria-pressed', String(days === v)); row.append(c); });
+  };
+  draw();
+}
+
 function drawBookings() {
+  /* a live update in the middle of a drag waits for the drop */
+  if (boardDrag) { clearTimeout(drawBookings.w); drawBookings.w = setTimeout(drawBookings, 700); return; }
   const e = $('edit');
   /* a redraw (a live update, a click) keeps the scroll and whatever is being typed */
-  const oldList = e.querySelector('.bk-list'), listY = oldList ? oldList.scrollTop : 0, y = e.scrollTop, act = document.activeElement, keepId = act && e.contains(act) ? act.id : '', sel = keepId && 'selectionStart' in act && act.type !== 'datetime-local' ? [act.selectionStart, act.selectionEnd] : null;
+  const oldList = e.querySelector('.bk-list'), listY = oldList ? oldList.scrollTop : 0, oldBoard = e.querySelector('.bk-board'), boardX = oldBoard ? oldBoard.scrollLeft : 0, y = e.scrollTop, act = document.activeElement, keepId = act && e.contains(act) ? act.id : '', sel = keepId && 'selectionStart' in act && act.type !== 'datetime-local' ? [act.selectionStart, act.selectionEnd] : null;
   e.innerHTML = '';
   if (CLOUD && !can('bookings')) { e.append(h('h2', '', 'الحجوزات'), h('div', 'banner', 'مش عندك صلاحية تشوف الحجوزات.')); return; }
   if (!CLOUD) { e.append(h('h2', '', 'الحجوزات'), h('div', 'banner', 'الحجوزات بتشتغل لما الموقع يكون على السيرفر (الباك إند). لحد كده فورم الحجز في الموقع بيبعت الطلب على واتساب.')); return; }
@@ -367,6 +493,9 @@ function drawBookings() {
 
   const top = h('div', 'bk-top'); top.append(h('h2', '', 'الحجوزات والعملاء'));
   if (manage) top.append(btn('+ ضيف عميل', () => bookingForm(), 'b main'));
+  const vw = h('div', 'bk-view'); vw.setAttribute('role', 'group'); vw.setAttribute('aria-label', 'طريقة العرض');
+  [['list', '☰ قايمة'], ['board', '▥ أعمدة']].forEach(([k, t]) => { const c = btn(t, () => { bookingView = k; bookingOpen = null; try { localStorage.setItem('carrot_bk_view', k); } catch (x) {} drawBookings(); }, 'b sm'); c.setAttribute('aria-pressed', String(bookingView === k)); vw.append(c); });
+  top.append(vw, btn('📊 تقرير', bookingReport));
   top.append(btn('تنزيل Excel (CSV)', exportCsv));
   if ('Notification' in window && Notification.permission !== 'granted') top.append(btn('🔔 فعّل الإشعارات', async () => { const r = await Notification.requestPermission(); if (r === 'granted') { toast('هيوصلك إشعار مع كل طلب جديد وكل ميعاد متابعة طول ما الداشبورد مفتوحة.'); drawBookings(); } }));
   e.append(top);
@@ -377,15 +506,17 @@ function drawBookings() {
     const c = btn('', () => { bookingFilter = k; drawBookings(); }, 'bk-card' + (k === 'due' && base.some(isDue) ? ' hot' : '')); c.setAttribute('aria-pressed', String(bookingFilter === k));
     c.innerHTML = `<b>${count(k)}</b><span>${t}</span><small>${esc(s)}</small>`; cards.append(c);
   });
-  e.append(cards);
+  if (bookingView !== 'board') e.append(cards);
 
   const tools = h('div', 'bk-tools');
   const pick = (id, label, opts, val, fn) => { const s = h('select'); s.id = id; s.setAttribute('aria-label', label); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = val; s.onchange = () => { fn(s.value); drawBookings(); }; tools.append(s); };
   const q = h('input'); q.type = 'search'; q.id = 'bkQ'; q.placeholder = 'دوّر بالاسم أو الرقم أو في الملحوظات'; q.value = bookingSearch;
   q.oninput = () => { bookingSearch = q.value; clearTimeout(drawBookings.t); drawBookings.t = setTimeout(drawBookings, 220); };
   tools.append(q);
-  pick('bkS', 'الحالة', [['all', `كل الحالات (${base.length})`], ['due', `متابعة النهارده (${count('due')})`], ['next', `متابعات جاية (${count('next')})`], ...STATUS.map(s => [s[0], `${s[1]} (${count(s[0])})`])], bookingFilter, v => { bookingFilter = v; });
+  if (bookingView !== 'board') pick('bkS', 'الحالة', [['all', `كل الحالات (${base.length})`], ['due', `متابعة النهارده (${count('due')})`], ['next', `متابعات جاية (${count('next')})`], ...STATUS.map(s => [s[0], `${s[1]} (${count(s[0])})`])], bookingFilter, v => { bookingFilter = v; });
   pick('bkK', 'النوع', [['all', 'حجوزات وإيجنسيز'], ['booking', 'حجوزات بس'], ['agency', 'إيجنسيز بس']], bookingKind, v => { bookingKind = v; });
+  const chans = [...new Set(bookings.map(chOf))];
+  if (chans.length > 1 || bookingFrom) pick('bkF', 'جه منين', [['', 'من كل مكان'], ...chans.map(c => [c, `${chName(c)} (${bookings.filter(b => chOf(b) === c).length})`])], bookingFrom, v => { bookingFrom = v; });
   if (people.length > 1) pick('bkW', 'المسؤول', [['', 'كل المسؤولين'], ['-', 'من غير مسؤول'], ...people.map(p => [p, p === me.email ? 'بتوعي أنا' : who(p)])], bookingWho, v => { bookingWho = v; });
   e.append(tools);
 
@@ -395,6 +526,14 @@ function drawBookings() {
   let list = base.filter(b => s ? hay(b).includes(s) || (sd && digits(b.phone).includes(sd)) : inFilter(b, bookingFilter));
   if (!s && ['due', 'next'].includes(bookingFilter)) list = list.sort((a, b) => new Date(a.follow_up_at) - new Date(b.follow_up_at));
   const open = bookings.find(b => b.id === bookingOpen) || null;
+  if (bookingView === 'board') {
+    /* the columns are the statuses, so only the follow-up filters and the search narrow them */
+    if (open) { const solo = h('div', 'bk-solo'); solo.append(bookingCard(open)); e.append(solo); }
+    else { const bl = base.filter(b => s ? hay(b).includes(s) || (sd && digits(b.phone).includes(sd)) : ['due', 'next'].includes(bookingFilter) ? inFilter(b, bookingFilter) : true), board = drawBoard(bl, manage); e.append(board); board.scrollLeft = boardX; }
+    e.scrollTop = y;
+    const f = keepId && $(keepId); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(...sel); } catch (x) {} }
+    return;
+  }
 
   const wrap = h('div', 'bk-wrap' + (open ? ' has-open' : '')), col = h('div', 'bk-list'); wrap.append(col);
   if (!list.length) col.append(h('div', 'empty', s ? 'مفيش حد بالكلام ده.' : bookings.length ? 'مفيش طلبات هنا.' : 'لسه مفيش طلبات حجز.'));
@@ -446,6 +585,8 @@ function logLine(x) {
   if (x.t === 'follow') return x.to ? 'حدد متابعة ' + dt(x.to) : 'قفل المتابعة';
   if (x.t === 'assign') return x.to ? 'المسؤول بقى ' + who(x.to) : 'شال المسؤول';
   if (x.t === 'edit') return 'عدّل ' + String(x.text || '').split(',').map(k => FIELD_AR[k] || k).join('، ');
+  if (x.t === 'lost') return x.to ? 'سبب الإلغاء: ' + x.to : 'شال سبب الإلغاء';
+  if (x.t === 'from') return x.to ? 'جه منين: ' + chName(x.to) : 'شال «جه منين»';
   return x.t === 'created' ? 'ضاف العميل' : '';
 }
 
@@ -475,8 +616,13 @@ function bookingCard(b) {
   /* status */
   const sec = t => { const x = h('section', 'bk-sec'); x.append(h('h4', '', t)); d.append(x); return x; };
   const s1 = sec('الحالة'), chips = h('div', 'bk-chips');
-  STATUS.forEach(s => { const c = btn(s[1], () => { if (b.status !== s[0]) patchBooking(b, { status: s[0] }); }, 'bk-chip'); c.style.setProperty('--c', s[2]); c.setAttribute('aria-pressed', String(b.status === s[0])); c.disabled = !manage; chips.append(c); });
+  STATUS.forEach(s => { const c = btn(s[1], () => setStatus(b, s[0]), 'bk-chip'); c.style.setProperty('--c', s[2]); c.setAttribute('aria-pressed', String(b.status === s[0])); c.disabled = !manage; chips.append(c); });
   s1.append(chips);
+  if (b.status === 'cancelled') {
+    const lr = h('p', 'bk-lostline'); lr.innerHTML = `سبب الإلغاء: <b>${esc(b.lost_reason || 'مش متسجل')}</b>`;
+    if (manage) lr.append(btn(b.lost_reason ? 'غيّر' : 'سجّل السبب', async () => { const r = await askLost(b); if (r !== false) patchBooking(b, { lost_reason: r || null }, 'اتحفظ'); }));
+    s1.append(lr);
+  }
 
   /* next follow-up */
   const s2 = sec('المتابعة الجاية');
@@ -513,12 +659,17 @@ function bookingCard(b) {
   /* what the client asked for */
   const s4 = sec('تفاصيل الطلب');
   const url = v => /^https?:\/\//i.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(v)}</a>` : esc(v);
-  const info = [['الخدمة', b.service], ['اللوكيشن', b.location], ['الميعاد المطلوب', [b.preferred_date, b.preferred_time].filter(Boolean).join(' · ')], ...extraOf(b)].filter(x => x[1]);
+  const cf = b.came_from || {}, info = [['الخدمة', b.service], ['اللوكيشن', b.location], ['الميعاد المطلوب', [b.preferred_date, b.preferred_time].filter(Boolean).join(' · ')], ...extraOf(b), ['جه منين', fromText(b)], ['دخل من موقع', cf.ref && cf.ref !== cf.channel ? cf.ref : ''], ['أول صفحة فتحها', cf.page && cf.page !== '/' ? cf.page : '']].filter(x => x[1]);
   s4.insertAdjacentHTML('beforeend', (info.length ? `<div class="bk-grid">${info.map(([k, v]) => `<span><small>${esc(k)}</small><i>${url(String(v))}</i></span>`).join('')}</div>` : '') + (b.message ? `<p class="bk-msg">${esc(b.message)}</p>` : '') + (!info.length && !b.message ? '<p class="bk-none">مفيش تفاصيل.</p>' : ''));
   const foot = h('div', 'bk-row');
   if (manage) {
     foot.append(btn('عدّل البيانات', () => bookingForm(b)));
     const w = h('select'); w.id = 'bkWho'; w.setAttribute('aria-label', 'المسؤول'); w.add(new Option('من غير مسؤول', '')); [...new Set([...people, b.assignee_email].filter(Boolean))].forEach(p => w.add(new Option('المسؤول: ' + who(p), p))); w.value = b.assignee_email || ''; w.onchange = () => patchBooking(b, { assignee_email: w.value || null }, 'اتحفظ'); foot.append(w);
+    /* the team can say where a client came from when the page could not tell (a call, a friend...) */
+    const fr = h('select'); fr.id = 'bkFrom'; fr.setAttribute('aria-label', 'جه منين'); const cur = b.came_from && b.came_from.channel;
+    fr.add(new Option('جه منين: ' + (cur ? chName(cur) : 'مش محدد'), cur || '')); [...new Set(TEAM_CHANNELS.concat(Object.keys(CHANNELS).filter(k => !['manual', 'unknown', 'direct'].includes(k))))].filter(k => k !== cur).forEach(k => fr.add(new Option(chName(k), k)));
+    if (cur) fr.add(new Option('امسح', '-'));
+    fr.onchange = () => patchBooking(b, { channel: fr.value === '-' ? null : fr.value || null }, 'اتحفظ'); foot.append(fr);
   } else if (b.assignee_email) foot.append(h('small', '', 'المسؤول: ' + who(b.assignee_email)));
   if (can('bookings_delete')) foot.append(btn('امسح الطلب', async () => {
     if (!confirm('تمسح طلب ' + b.name + ' وكل ملحوظاته نهائياً؟ مش هينفع يرجع.')) return;
@@ -540,12 +691,13 @@ function bookingForm(b) {
     <div class="two">${one('service', 'الخدمة', { list: 'bkSv' })}${one('location', 'اللوكيشن', { list: 'bkLc' })}</div>
     <div class="two">${one('preferred_date', 'يوم التصوير', { max: 20, type: !v.preferred_date || /^\d{4}-\d\d-\d\d$/.test(v.preferred_date) ? 'date' : 'text' })}${one('preferred_time', 'الوقت', { max: 40 })}</div>
     <label>${b ? 'رسالة العميل' : 'العميل عايز إيه'}<textarea name="message" rows="2" maxlength="1000">${esc(v.message || '')}</textarea></label>
+    ${b ? '' : `<label>جه منين<select name="channel"><option value="">مش محدد</option>${TEAM_CHANNELS.map(k => `<option value="${k}">${esc(chName(k))}</option>`).join('')}</select></label>`}
     ${b ? '' : '<label>ملحوظة<textarea name="note" rows="2" maxlength="2000"></textarea></label><label>نتابعه إمتى<input type="datetime-local" name="follow_up_at"></label>'}
     <datalist id="bkSv">${services.map(s => `<option value="${esc(s)}">`).join('')}</datalist><datalist id="bkLc">${locs.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <p class="gnote" hidden></p><button class="b main" type="submit">${b ? 'احفظ' : 'ضيف العميل'}</button>`;
   f.onsubmit = async ev => {
     ev.preventDefault(); const d = Object.fromEntries(new FormData(f)), err = f.querySelector('.gnote'), go = f.querySelector('[type=submit]');
-    d.phone = d.phone.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).trim(); if (d.follow_up_at) d.follow_up_at = new Date(d.follow_up_at).toISOString();
+    d.phone = d.phone.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).trim(); if (d.follow_up_at) d.follow_up_at = new Date(d.follow_up_at).toISOString(); if (d.channel) d.came_from = { channel: d.channel }; delete d.channel;
     if (d.name.trim().length < 2 || !/^[0-9+() -]{7,20}$/.test(d.phone)) { err.textContent = 'اكتب الاسم ورقم موبايل صحيح.'; err.hidden = false; return; }
     go.disabled = true;
     try { const row = await api(b ? 'PATCH' : 'POST', b ? '/bookings/' + b.id : '/bookings/manual', d); putBooking(row); bookingOpen = row.id; if (!b) { bookingSearch = ''; bookingKind = 'all'; bookingWho = ''; bookingFilter = 'all'; } m.close(); badge(); drawBookings(); toast(b ? 'اتحفظ' : 'العميل اتضاف'); }
@@ -556,7 +708,7 @@ function bookingForm(b) {
 
 function exportCsv() {
   const notes = b => (b.log || []).filter(x => x.t === 'note').map(x => dt(x.at, { day: 'numeric', month: 'numeric' }) + ' ' + who(x.by) + ': ' + x.text).join(' | ');
-  const cols = [['التاريخ', b => new Date(b.created_at).toLocaleString('ar-EG')], ['الاسم', b => b.name], ['الموبايل', b => b.phone], ['الخدمة', b => b.service], ['اللوكيشن', b => b.location], ['اليوم', b => b.preferred_date], ['الوقت', b => b.preferred_time], ['الرسالة', b => b.message], ['أسئلة زيادة', b => extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ')], ['الحالة', b => statusName(b.status)], ['المتابعة الجاية', b => b.follow_up_at ? new Date(b.follow_up_at).toLocaleString('ar-EG') : ''], ['المسؤول', b => b.assignee_email], ['الملحوظات', notes]];
+  const cols = [['التاريخ', b => new Date(b.created_at).toLocaleString('ar-EG')], ['الاسم', b => b.name], ['الموبايل', b => b.phone], ['الخدمة', b => b.service], ['اللوكيشن', b => b.location], ['اليوم', b => b.preferred_date], ['الوقت', b => b.preferred_time], ['الرسالة', b => b.message], ['أسئلة زيادة', b => extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ')], ['الحالة', b => statusName(b.status)], ['سبب الإلغاء', b => b.lost_reason], ['جه منين', fromText], ['المتابعة الجاية', b => b.follow_up_at ? new Date(b.follow_up_at).toLocaleString('ar-EG') : ''], ['المسؤول', b => b.assignee_email], ['الملحوظات', notes]];
   /* a cell that starts like a formula is kept as plain text when Excel opens it */
   const q = v => { v = String(v == null ? '' : v); if (/^[=@\t\r]|^[+-](?![\d ()+-]*$)/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const rows = [cols.map(c => q(c[0])).join(',')].concat(bookings.map(b => cols.map(c => q(c[1](b))).join(',')));

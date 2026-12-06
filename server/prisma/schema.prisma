@@ -91,6 +91,10 @@ model Booking {
   source         String   @default("form")
   /// notes and changes, oldest first: [{ id, at, by, t, ... }]
   log            Json     @default("[]")
+  /// where the visitor came from: { channel, utm_source, utm_medium, utm_campaign, utm_content, ref, page, click }
+  cameFrom       Json?    @map("came_from")
+  /// why a cancelled request was lost (السعر, الميعاد مش مناسب ...)
+  lostReason     String?  @map("lost_reason")
   handledByEmail String?  @map("handled_by_email")
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
 

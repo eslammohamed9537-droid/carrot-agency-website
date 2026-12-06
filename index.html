@@ -1037,6 +1037,23 @@ function setupStats(s,id){
    const step=t=>{const k=Math.min((t-t0)/1200,1);b.textContent=m[1]+Math.round(end*(1-Math.pow(1-k,3)))+m[3];if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}),{threshold:.4});
  io.observe(sec);observers.push(io);
 }
+/* where this visitor came from: ad link tags (utm_*, fbclid, gclid, ttclid) or the site they clicked from.
+   The first visit with tags is kept for 30 days, so a visitor from an ad who books days later still counts. */
+function cameFrom(){
+ const K='carrot_from',q=new URLSearchParams(location.search),o={};let saved=null;
+ try{saved=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+ ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(k=>{const v=q.get(k);if(v)o[k]=v.slice(0,200)});
+ const click=q.get('gclid')||q.get('gbraid')||q.get('wbraid')?'gclid':q.get('fbclid')?'fbclid':q.get('ttclid')?'ttclid':'';if(click)o.click=click;
+ try{const h=document.referrer&&new URL(document.referrer).hostname;if(h&&h!==location.hostname)o.ref=h.replace(/^www\./,'')}catch(e){}
+ if(!Object.keys(o).length)return saved&&Date.now()-saved.at<30*864e5?saved:{channel:'direct'};
+ const s=(o.utm_source||o.ref||'').toLowerCase(),has=r=>r.test(s);
+ o.channel=has(/instagram|^ig$/)?'instagram':has(/facebook|^fb$|^m\.me$|messenger/)?'facebook':has(/tiktok/)?'tiktok':has(/youtube|youtu\.be/)?'youtube':has(/google/)?'google':has(/whatsapp|wa\.me/)?'whatsapp':has(/snapchat/)?'snapchat':has(/^t\.co$|twitter|^x\.com$|^x$/)?'x':has(/linkedin|lnkd/)?'linkedin':has(/bing/)?'bing':
+  s?s.slice(0,60):click==='gclid'?'google':click==='fbclid'?'facebook':click==='ttclid'?'tiktok':'direct';
+ o.page=location.pathname.slice(0,200);o.at=Date.now();
+ if(!PREVIEW)try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}
+ return o;
+}
+const FROM=cameFrom();
 function setupBooking(s,id){
  const f=document.querySelector(`#${CSS.escape(id)} form`);if(!f)return;
  const msg=f.querySelector('.bmsg'),btn=f.querySelector('button[type=submit]'),label=btn.textContent;
@@ -1057,7 +1074,7 @@ function setupBooking(s,id){
   if(!CLOUD||PREVIEW){if(!PREVIEW)window.open(waUrl,'_blank','noopener');say(L(s.success)||'✓',true);return}
   btn.disabled=true;btn.textContent=u('f_sending');
   try{
-   const body={lang:LANG};Object.entries(d).forEach(([k,v])=>{if(v)body[k]=v});if(Object.keys(extra).length)body.extra=extra;
+   const body={lang:LANG,came_from:{...FROM,at:undefined}};Object.entries(d).forEach(([k,v])=>{if(v)body[k]=v});if(Object.keys(extra).length)body.extra=extra;
    const r=await fetch(BK.api+'/bookings',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify(body)});
    if(!r.ok)throw new Error(r.status===429?'many':'err');
    f.reset();say('',true);bookDone(f,s,lines.slice(1),waUrl);
