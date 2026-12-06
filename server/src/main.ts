@@ -6,6 +6,7 @@ import express from 'express';
 import * as path from 'node:path';
 import { AppModule } from './app.module';
 import { CONFIG } from './common/config';
+import { pics } from './media/pics';
 
 async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
@@ -29,6 +30,7 @@ async function main() {
   /* the site's own files. Only these are public: not server/, backup/, docs/ or notes */
   const site = (p: string) => path.join(CONFIG.siteDir, p);
   const files = { maxAge: '7d' };
+  app.use('/t', pics); /* light copies of the pictures below */
   app.use('/img', express.static(site('img'), files));
   app.use('/video', express.static(site('video'), files));
   /* uploads; an SVG opened on its own may not run scripts on this site */
@@ -40,8 +42,7 @@ async function main() {
       res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).sendFile(site(f));
     });
   }
-  app.use('/robots.txt', (_req: express.Request, res: express.Response) => res.sendFile(site('robots.txt')));
-  for (const f of ['ui.js', 'video.js', 'agencies.js']) app.use('/' + f, (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site(f)));
+  for (const f of ['ui.js', 'video.js', 'agencies.js', 'pics.js']) app.use('/' + f, (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site(f)));
 
   app.enableShutdownHooks();
   await app.listen(CONFIG.port, '0.0.0.0');

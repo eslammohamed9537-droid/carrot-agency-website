@@ -269,6 +269,7 @@ html.calm .wrap,html.calm .wrap *{animation:none!important}html.calm .dot{animat
 
 <script src="ui.js"></script>
 <script src="video.js"></script>
+<script src="pics.js"></script>
 <script src="config.js"></script>
 <script src="agencies.js"></script>
 <script>document.write('<script src="content.js?v='+Date.now()+'"><\/script>')</script>
@@ -451,6 +452,7 @@ let sent=null,observer=null,first=true;
 function render(){
  const S=C.site||(C.site={}),root=document.documentElement;
  A=Object.assign({},window.AGENCIES_DEFAULT,S.agencies);
+ if(CLOUD&&!PREVIEW)A=PICS.all(A,()=>1200);
  if(A.show===false&&!PREVIEW){location.replace('./');return}
  /* keep what the visitor already typed when the language changes, and the open questions */
  const val=()=>[...document.querySelectorAll('#f input,#f select,#f textarea')],keep=val().map(x=>x.type==='checkbox'||x.type==='radio'?x.checked:x.value);

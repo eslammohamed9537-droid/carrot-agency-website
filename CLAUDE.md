@@ -67,6 +67,7 @@ Static site, no build step and no dependencies:
 
 ## Online mode (NestJS backend in `server/`)
 The owner chose NestJS + PostgreSQL/Prisma on a VPS with Docker instead of Supabase (old Supabase files are in `backup/supabase-old/`, `backup/*-before-nest.*`).
+- **Light pictures**: `/t/<800|1200|1600|2000>/<img/... or media/img/...>` (`server/src/media/pics.ts`, sharp) returns a WebP no wider than asked, made once and kept in `MEDIA_DIR/.thumbs` (originals untouched; animations, failures or a missing sharp send the original). `pics.js` (`PICS.all`) rewrites the picture paths in a copy of the content on the live page only (not the preview, not local mode): hero 1600/2000, plan 1600, everything else 1200, the photo viewer 2000. Logo, favicon and share image stay as they are. `/sitemap.xml` and `/robots.txt` (with its Sitemap line) come from the server.
 - **One process serves everything**: `GET /` and `/index.html` (the file with the `<!--seo` block rebuilt from the latest content; without `site.domain` the request's own address is used), `/content.js` (`window.CONTENT = <published content>`, or the folder's content.js before the first publish), `/config.js`, `/img`, `/media` (uploads, from `MEDIA_DIR`), `agencies` (+ `agencies.js`), `admin.html`, `admin-cloud.js`, `robots.txt`. Nothing else in the folder is public. So the page needs no fetch or cache, and SEO needs no manual step.
 - **Data** (`server/prisma/schema.prisma`, migration `0001_init` with extra CHECKs): `users` (scrypt password, `token_version`, reset hash), `admins` (`role` owner/member, `perms` json), `invites` (email, role, perms, sha256 of the link token, 7-day expiry), `site_content` (one row), `content_versions` (last 100), `bookings`.
 - **Auth**: HMAC-signed cookie `carrot_session` (HttpOnly, SameSite=Strict, Secure unless `COOKIE_SECURE=false`, 7 days). The guard reloads the user and admin row on every request and compares `token_version`, so removal or a password change ends sessions at once. No email service: joining is by one-time link `admin.html?invite=<token>` (from the team panel or `node dist/cli.js invite-owner <email> <url>` for the first owner), password resets by `admin.html?reset=<token>` (team panel, or `cli.js reset-link`). Login is limited to 10 tries per 15 min per IP.
@@ -102,6 +103,8 @@ The owner chose NestJS + PostgreSQL/Prisma on a VPS with Docker instead of Supab
 7. **FAQ** (`faq`): answered only from facts already on the page. The owner can add deposit, parking and cancellation answers.
 8. **Booking form** (`booking-1`): online it saves to the server, in local mode it opens WhatsApp.
 9. **Contact** (`contact`): WhatsApp 01043996734 (`wa.me/201043996734`), address, Google Maps search link, Facebook https://www.facebook.com/share/18qVyWHTVr/, Instagram https://www.instagram.com/carrot_agency1.
+
+Menu links stop with the section title just under the fixed header: `fitAnchors()` sets each section's scroll-margin-top from the header and the section's own padding.
 
 A floating WhatsApp button shows after the hero and hides over the contact section.
 

@@ -574,6 +574,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 
 <script src="ui.js"></script>
 <script src="video.js"></script>
+<script src="pics.js"></script>
 <script src="config.js"></script>
 <!-- content.js with a fresh address each time, so the browser never shows an old copy after a save -->
 <script>document.write('<script src="content.js?v='+Date.now()+'"><\/script>')</script>
@@ -584,6 +585,8 @@ try{if(localStorage.getItem('carrot-lang')==='en')LANG='en'}catch(e){}
 const PREVIEW=/[?&]preview/.test(location.search);
 /* online mode: the NestJS server serves config.js with { api: "/api" } and content.js from its database */
 const BK=window.CARROT_BACKEND||{},CLOUD=!!BK.api;
+/* visitors get light copies of the pictures: wide ones for the hero and the floor plan, card-sized for the rest */
+if(C&&CLOUD&&!PREVIEW)C=PICS.all(C,at=>/^sections\.hero\b/.test(at)||/bgImage$/.test(at)?(innerWidth>900?2000:1600):/planImg$/.test(at)?1600:1200);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* a bilingual field {ar,en}; English falls back to Arabic when empty */
@@ -704,7 +707,7 @@ const SECTIONS={
  mascot:(s,id)=>{const num=(v,d,a,b)=>Math.min(Math.max(v===''||v==null||isNaN(+v)?d:+v,a),b),two=!!s.img2&&s.mode!=='stand';
   const mh=num(s.height,280,100,500),style=`--mh:min(${mh}px,calc(${Math.round(mh*.62)}px + 10vw));--md:${num(s.speed,two?24:16,4,90)}s;--mf:${num(s.flashEvery,3.2,1,15)}s;--fx:${num(s.flashX,11,0,100)}%;--fy:${num(s.flashY,43,0,100)}%${two?`;--ps:${num(s.stopScale,140,60,220)/100}`:''}`;
   /* two pictures: run across, stop in the middle and shoot (img2), run on. One picture: walk there and back */
-  const fl=s.flash!==false?'<span class="flash"></span>':'',run=esc(s.img||'img/mascot-run.png'),alt=H(s.alt);
+  const fl=s.flash!==false?'<span class="flash"></span>':'',run=esc(s.img||(CLOUD&&!PREVIEW?PICS.light('img/mascot-run.png',800):'img/mascot-run.png')),alt=H(s.alt);
   const one=s.mode==='stand'&&s.img2?esc(s.img2):run;
   const inner=`${L(s.bubble)?`<span class="bubble">${H(s.bubble)}</span>`:''}<div class="flip">${two
     ?`<div class="bob pose-run"><img src="${run}" alt="${alt}" loading="lazy" decoding="async"></div><div class="pose-stop"><img src="${esc(s.img2)}" alt="" loading="lazy" decoding="async">${fl}</div>`
@@ -945,7 +948,7 @@ function lbShow(i){lbI=(i+lbSet.length)%lbSet.length;lbImg.src=lbSet[lbI];
  lbImg.alt=lbName;
  lbCap.textContent=((lbCaps&&lbCaps[lbI])||lbName)+(lbSet.length>1?' · '+(lbI+1)+u('of')+lbSet.length:'');$('lb-prev').hidden=$('lb-next').hidden=lbSet.length<2}
 let lbCaps=null;
-function openLb(l){lbFrom=document.activeElement;lbSet=(l.imgs&&l.imgs.length)?l.imgs:[l.cover];lbName=L(l.name);lbCaps=l.caps||null;lbShow(l.start||0);lb.hidden=false;document.body.style.overflow='hidden';$('lb-close').focus()}
+function openLb(l){lbFrom=document.activeElement;lbSet=((l.imgs&&l.imgs.length)?l.imgs:[l.cover]).map(p=>PICS.bigger(p,2000));lbName=L(l.name);lbCaps=l.caps||null;lbShow(l.start||0);lb.hidden=false;document.body.style.overflow='hidden';$('lb-close').focus()}
 function closeLb(){lb.hidden=true;document.body.style.overflow='';if(lbFrom)lbFrom.focus()}
 $('lb-close').onclick=closeLb;$('lb-prev').onclick=()=>lbShow(lbI-1);$('lb-next').onclick=()=>lbShow(lbI+1);
 lb.onclick=e=>{if(e.target===lb)closeLb()};
@@ -1022,6 +1025,10 @@ function annTime(end){
  if(!parts[0][0])parts.shift();
  return parts.map(([n,l],i)=>`<span class="u">${i||parts.length<4?p(n):n}<small>${l}</small></span>`).join('');
 }
+/* menu links stop with the section's title just under the fixed header, whatever the header's height and the section's own padding */
+function fitAnchors(){const top=document.querySelector('.top');if(!top)return;const under=(parseFloat(getComputedStyle(top).top)||0)+top.offsetHeight+18;
+ document.querySelectorAll('#top>section').forEach(s=>{const first=s.querySelector('.eyebrow,h2'),pad=first?first.getBoundingClientRect().top-s.getBoundingClientRect().top:0;s.style.scrollMarginTop=Math.round(under-pad)+'px'})}
+addEventListener('resize',()=>{clearTimeout(fitAnchors.t);fitAnchors.t=setTimeout(fitAnchors,200)});addEventListener('load',fitAnchors);if('ResizeObserver' in window)new ResizeObserver(()=>fitAnchors()).observe($('announce'));if('ResizeObserver' in window)new ResizeObserver(()=>fitAnchors()).observe($('announce'));
 function fitAnnounce(){const bar=$('announce');if(!bar.hidden)document.documentElement.style.setProperty('--ann-h',bar.offsetHeight+'px')}
 addEventListener('resize',fitAnnounce);
 function drawAnnounce(){
@@ -1138,6 +1145,7 @@ function render(){
  const setups={hero:setupHero,work:setupWork,rooms:setupRooms,reviews:setupReviews,prices:setupPrices,contact:setupContact,gallery:setupGallery,stats:setupStats,booking:setupBooking};
  shown.forEach(id=>setups[type(id)]&&setups[type(id)](C.sections[id],id));
  shown.forEach(id=>styleSection(id,C.sections[id]));
+ fitAnchors();
  document.querySelectorAll('#top img[data-yt]').forEach(im=>ytBig(im,vidOf('https://youtu.be/'+im.dataset.yt)));
  fadeIn();
  document.querySelectorAll('#top button.lite').forEach(b=>b.onclick=()=>{const f=el('iframe');f.src=b.dataset.embed;f.allow=FRAME_ALLOW;f.allowFullscreen=true;f.title=b.getAttribute('aria-label')||'video';b.replaceWith(f)});

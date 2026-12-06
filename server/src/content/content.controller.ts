@@ -66,6 +66,24 @@ export class PageController {
     res.type('html').send(c ? withSeo(html, c, origin(req), { path: 'agencies', title: A.pageTitle, description: A.description, image: A.ogImage }) : html);
   }
 
+  /* the pages Google should know, and where that list is */
+  private base = (c: any, req: Request) => (String(c?.site?.domain || '').trim() || origin(req)).replace(/\/+$/, '');
+
+  @Get('sitemap.xml')
+  async sitemap(@Req() req: Request, @Res() res: Response) {
+    const c = await this.content.forPage(), at = (await this.content.current())?.updatedAt, base = this.base(c, req);
+    const pages = [base + '/', ...(c?.site?.agencies?.show === false ? [] : [base + '/agencies'])];
+    const x = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+      + pages.map(p => `<url><loc>${x(p)}</loc>${at ? `<lastmod>${at.toISOString().slice(0, 10)}</lastmod>` : ''}</url>\n`).join('') + '</urlset>\n');
+  }
+
+  @Get('robots.txt')
+  async robots(@Req() req: Request, @Res() res: Response) {
+    const c = await this.content.forPage();
+    res.type('text/plain').send(fs.readFileSync(path.join(CONFIG.siteDir, 'robots.txt'), 'utf8').trimEnd() + `\n\nSitemap: ${this.base(c, req)}/sitemap.xml\n`);
+  }
+
   /* the page loads content.js with a <script> tag; here it comes from the database */
   @Get('content.js')
   async contentJs(@Res() res: Response) {
