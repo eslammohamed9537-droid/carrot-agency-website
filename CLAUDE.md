@@ -101,7 +101,7 @@ The owner chose NestJS + PostgreSQL/Prisma on a VPS with Docker instead of Supab
 5. **Client video reviews** (`reviews`): placeholders until the real clips arrive.
 6. **Prices** (`prices`): tabs for reels, podcasts, editing, hall rental and the smart board, in EGP from the owner's PDF. Each card has a WhatsApp "book this package" button.
 7. **FAQ** (`faq`): answered only from facts already on the page. The owner can add deposit, parking and cancellation answers.
-8. **Booking form** (`booking-1`): online it saves to the server, in local mode it opens WhatsApp.
+8. **Booking form** (`booking-1`): online it saves to the server, in local mode it opens WhatsApp. After a request is sent online the form makes way for a confirmation (`bookDone()`: tick, the summary of what was sent, a green "ابعت الطلب على واتساب" button with the same summary, and "ابعت طلب تاني"). Every location's photo viewer ends with "احجز اللوكيشن ده" (`bookLoc()`): it closes the viewer, scrolls to the first booking form and picks that location (or adds it to the message; WhatsApp when there is no form). Words: `f_wa`, `f_waHint`, `f_summary`, `f_again`, `lbBook`, `lbBookMsg` in ui.js.
 9. **Contact** (`contact`): WhatsApp 01043996734 (`wa.me/201043996734`), address, Google Maps search link, Facebook https://www.facebook.com/share/18qVyWHTVr/, Instagram https://www.instagram.com/carrot_agency1.
 
 Menu links stop with the section title just under the fixed header: `fitAnchors()` sets each section's scroll-margin-top from the header and the section's own padding.

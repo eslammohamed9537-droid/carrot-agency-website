@@ -377,7 +377,7 @@ button.work,a.work{cursor:pointer}
 .faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"+";font-size:24px;line-height:1;color:var(--carrot);transition:transform .25s;flex:none}
 .faq details[open] summary::after{transform:rotate(45deg)}
-.faq details p{color:var(--muted);padding:0 22px 18px;position:relative;z-index:1}
+.faq details p{color:var(--muted);padding:0 22px 18px;position:relative;z-index:1;white-space:pre-line}
 
 /* contact */
 .contact{padding:44px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center;overflow:hidden}
@@ -575,6 +575,24 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 .bactions{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .bform .req{color:var(--carrot-hi);font-weight:700}
 .bmsg{font-weight:500}.bmsg.ok{color:var(--leaf-hi)}.bmsg.bad{color:#ff8a7a}
+/* after a request is sent: a tick, what was sent, and a clear WhatsApp button */
+.bdone{max-width:860px;padding:clamp(22px,4vw,36px);display:grid;gap:14px;justify-items:start;animation:bdIn .5s cubic-bezier(.2,.8,.2,1) both}
+.al-c .bdone{margin-inline:auto}
+.bdone .tick{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:#fff;background:linear-gradient(180deg,#3fbf6a,var(--leaf));box-shadow:0 8px 24px -8px var(--leaf)}
+.bdone h3{margin:0;font:600 clamp(19px,2.4vw,24px) var(--display);color:var(--leaf-hi)}
+.bdone .sum{width:100%;margin:0;padding:14px 18px;border-radius:calc(16px*var(--rk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--glass-edge);display:grid;gap:6px}
+.bdone .sum b{font-family:var(--display);font-weight:500;font-size:14px;color:var(--muted)}
+.bdone .sum div{display:flex;gap:8px;flex-wrap:wrap;font-size:15px}.bdone .sum span{color:var(--muted)}
+.bdone p{margin:0;color:var(--muted)}
+.bdone .acts{display:flex;gap:10px;flex-wrap:wrap}
+.btn.wa-btn{background:linear-gradient(180deg,#3fbf6a,var(--leaf));color:#fff;border:0;display:inline-flex;align-items:center;gap:8px}
+.btn.wa-btn svg{width:20px;height:20px}
+@keyframes bdIn{from{opacity:0;transform:translateY(10px) scale(.98);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+/* the location photos end with a button that opens the booking form with that location chosen */
+.lb .lb-book{position:static;width:auto;height:auto;border-radius:999px;padding:11px 22px;font:600 15px var(--body);color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--carrot-hi) 92%,#fff),var(--carrot) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 22px -8px var(--carrot)}
+.lb .lb-book[hidden]{display:none}
+.bform .bk-flash{animation:bkFlash 1.6s ease}
+@keyframes bkFlash{0%,55%{border-color:var(--carrot);box-shadow:0 0 0 3px color-mix(in srgb,var(--carrot) 35%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
 @media (max-width:640px){.bform{grid-template-columns:1fr}}
 .block.img-end>img{order:2}
 @media (max-width:760px){.block.img-end>img{order:0}}
@@ -610,7 +628,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true">
   <button type="button" id="lb-close">×</button>
   <button type="button" id="lb-prev">›</button>
-  <figure><img id="lb-img" alt=""><figcaption class="glass" id="lb-cap"></figcaption></figure>
+  <figure><img id="lb-img" alt=""><figcaption class="glass" id="lb-cap"></figcaption><button type="button" class="lb-book" id="lb-book" hidden></button></figure>
   <button type="button" id="lb-next">‹</button>
 </div>
 
@@ -949,7 +967,7 @@ list.forEach((r,i)=>{const b=el('button',null,L(r.name));b.type='button';b.oncli
    info.append(bd,el('strong',null,L(l.name)));if(L(l.desc))info.append(el('p',null,L(l.desc)));
    b.appendChild(info);
    /* the gallery also shows the portrait (reels) shot, after the landscape ones */
-   b.onclick=()=>{const imgs=(l.imgs&&l.imgs.length?l.imgs:[l.cover]).slice();if(l.reel&&!imgs.includes(l.reel))imgs.push(l.reel);openLb(Object.assign({},l,{imgs}))};locsEl.appendChild(b);
+   b.onclick=()=>{const imgs=(l.imgs&&l.imgs.length?l.imgs:[l.cover]).slice();if(l.reel&&!imgs.includes(l.reel))imgs.push(l.reel);openLb(Object.assign({},l,{imgs,book:true}))};locsEl.appendChild(b);
   });
  }
  const start=(s.showPlan?1:0)+Math.min(Math.max(+s.openRoom||0,0),Math.max(rooms.length-1,0));
@@ -1004,12 +1022,38 @@ function setupBooking(s,id){
    const body={lang:LANG};Object.entries(d).forEach(([k,v])=>{if(v)body[k]=v});if(Object.keys(extra).length)body.extra=extra;
    const r=await fetch(BK.api+'/bookings',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify(body)});
    if(!r.ok)throw new Error(r.status===429?'many':'err');
-   f.reset();say(L(s.success)||'✓',true);
-   const a=el('a','btn ghost',u('f_wa'));a.href=waUrl;a.target='_blank';a.rel='noopener';a.style.marginTop='10px';msg.appendChild(document.createElement('br'));msg.appendChild(a);
+   f.reset();say('',true);bookDone(f,s,lines.slice(1),waUrl);
    if(window.gtag)gtag('event','generate_lead');if(window.fbq)fbq('track','Lead');
   }catch(err){say(u(err.message==='many'?'f_many':'f_err'))}
   finally{btn.disabled=false;btn.textContent=label}
  };
+}
+/* the form makes way for a confirmation: what was sent, a WhatsApp button with the same summary, and a way back */
+function bookDone(f,s,lines,waUrl){
+ const box=el('div','bdone glass');box.setAttribute('role','status');
+ box.appendChild(el('span','tick','✓'));box.appendChild(el('h3',null,L(s.success)||'✓'));
+ const sum=el('div','sum');sum.appendChild(el('b',null,u('f_summary')));
+ lines.forEach(t=>{const i=t.indexOf(': '),row=el('div');if(i>0){row.appendChild(el('span',null,t.slice(0,i)+':'));row.appendChild(document.createTextNode(t.slice(i+2)))}else row.textContent=t;sum.appendChild(row)});
+ box.appendChild(sum);box.appendChild(el('p',null,u('f_waHint')));
+ const acts=el('div','acts'),a=el('a','btn wa-btn');a.href=waUrl;a.target='_blank';a.rel='noopener';
+ a.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+$('waFab').querySelector('svg').innerHTML+'</svg>';a.appendChild(el('span',null,u('f_wa')));
+ a.onclick=()=>{if(window.gtag)gtag('event','booking_whatsapp');if(window.fbq)fbq('trackCustom','BookingWhatsApp')};
+ const again=el('button','btn ghost',u('f_again'));again.type='button';again.onclick=()=>{box.remove();f.hidden=false;f.querySelector('input[name=name]').focus()};
+ acts.append(a,again);box.appendChild(acts);
+ f.hidden=true;f.after(box);box.scrollIntoView({behavior:'smooth',block:'center'});
+}
+/* "book this location" in the photo viewer: the booking form opens with the location chosen (or WhatsApp when there is no form) */
+function bookLoc(name){
+ const f=document.querySelector('#top .bform');
+ lbFrom=null;closeLb();
+ if(!f){window.open(wa(u('lbBookMsg',name)),'_blank','noopener');return}
+ const done=f.nextElementSibling;if(f.hidden&&done&&done.classList.contains('bdone')){done.remove();f.hidden=false}
+ const sel=f.querySelector('select[name=location]');
+ if(sel){const o=[...sel.options].find(o=>o.value===name);if(o)sel.value=name}
+ else{const m=f.querySelector('textarea[name=message]');if(m&&!m.value.includes(name))m.value=(m.value?m.value+'\n':'')+u('lbBookMsg',name)}
+ (f.closest('section')||f).scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{const n=f.querySelector('input[name=name]');if(n)n.focus({preventScroll:true});if(sel){sel.classList.remove('bk-flash');void sel.offsetWidth;sel.classList.add('bk-flash')}},500);
+ if(window.gtag)gtag('event','book_location',{location:name});
 }
 function setupPrices(){
  const bar=$('priceTabs');if(!bar)return;const go=glassTabs(bar);go(bar.querySelector('button[aria-pressed=true]'));
@@ -1034,7 +1078,7 @@ function lbShow(i){lbI=(i+lbSet.length)%lbSet.length;lbImg.src=lbSet[lbI];
  lbImg.alt=lbName;
  lbCap.textContent=((lbCaps&&lbCaps[lbI])||lbName)+(lbSet.length>1?' · '+(lbI+1)+u('of')+lbSet.length:'');$('lb-prev').hidden=$('lb-next').hidden=lbSet.length<2}
 let lbCaps=null;
-function openLb(l){lbFrom=document.activeElement;lbSet=((l.imgs&&l.imgs.length)?l.imgs:[l.cover]).map(p=>PICS.bigger(p,2000));lbName=L(l.name);lbCaps=l.caps||null;lbShow(l.start||0);lb.hidden=false;document.body.style.overflow='hidden';$('lb-close').focus()}
+function openLb(l){lbFrom=document.activeElement;const bk=$('lb-book');bk.hidden=!l.book;if(l.book){bk.textContent=u('lbBook');bk.onclick=()=>bookLoc(L(l.name))}lbSet=((l.imgs&&l.imgs.length)?l.imgs:[l.cover]).map(p=>PICS.bigger(p,2000));lbName=L(l.name);lbCaps=l.caps||null;lbShow(l.start||0);lb.hidden=false;document.body.style.overflow='hidden';$('lb-close').focus()}
 function closeLb(){lb.hidden=true;document.body.style.overflow='';if(lbFrom)lbFrom.focus()}
 $('lb-close').onclick=closeLb;$('lb-prev').onclick=()=>lbShow(lbI-1);$('lb-next').onclick=()=>lbShow(lbI+1);
 lb.onclick=e=>{if(e.target===lb)closeLb()};

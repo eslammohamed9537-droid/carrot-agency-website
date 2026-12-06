@@ -101,7 +101,7 @@ window.CONTENT = {
   "ink": "#f4f1ec",
   "blur": 10,
   "card": "#1b201d",
-  "glow": 38,
+  "glow": 37,
   "leaf": "#2f8a50",
   "blobs": true,
   "ember": "#f94e00",
@@ -239,7 +239,7 @@ window.CONTENT = {
       "ar": "لوكيشن 6 · غرفة 2",
       "en": "Location 6 · Room 2"
      },
-     "img": "media/img/mx68ix0g-dsc06760.jpg",
+     "img": "media/img/mxaaxmfv-whatsapp-image-2026-12-05-at-12-52-04-pm.jpg",
      "video": "",
      "hidden": false
     },
@@ -248,7 +248,7 @@ window.CONTENT = {
       "ar": "لوكيشن 9 · غرفة 3",
       "en": "Location 9 · Room 3"
      },
-     "img": "media/img/mx6dd348-file-000000006dec81f4bc1a4049a62d5996.png",
+     "img": "media/img/mxaawbvc-2.jpg",
      "video": ""
     },
     {
@@ -256,7 +256,7 @@ window.CONTENT = {
       "ar": "لوكيشن 5 · غرفة 2",
       "en": "Location 5 · Room 2"
      },
-     "img": "media/img/mx68l43j-file-0000000021708210bf4872bea10e9112-1.png",
+     "img": "media/img/mxaayff2-4.jpg",
      "video": ""
     },
     {
@@ -264,7 +264,7 @@ window.CONTENT = {
       "ar": "لوكيشن 8 · غرفة 3",
       "en": "Location 8 · Room 3"
      },
-     "img": "media/img/mx6dhhq7-file-0000000045b88210bcd0b16b62804412.png",
+     "img": "media/img/mxab0hj6-whatsapp-image-2026-12-05-at-12-55-24-pm.jpg",
      "video": "",
      "hidden": false
     },
@@ -390,6 +390,7 @@ window.CONTENT = {
      "video": ""
     }
    ],
+   "vids": [],
    "reels": [
     {
      "by": {
@@ -430,7 +431,7 @@ window.CONTENT = {
       "ar": "مثال",
       "en": "Example"
      },
-     "img": "img/boho-corner.jpg",
+     "img": "https://drive.google.com/file/d/17iKB6cXj69GbnCo3CyBZR18ludlxje8s/view?usp=drive_link",
      "tag": {
       "ar": "ريل",
       "en": "Reel"
@@ -499,6 +500,10 @@ window.CONTENT = {
     "ar": "بودكاست",
     "en": "Podcast"
    },
+   "vidsTab": {
+    "ar": "",
+    "en": ""
+   },
    "visible": true,
    "navLabel": {
     "ar": "شغلنا",
@@ -550,20 +555,21 @@ window.CONTENT = {
      "locs": [
       {
        "desc": {
-        "ar": "ركن بكرسي مسطردة كابيتونيه وحيطة خوخي ورمادي.",
+        "ar": "",
         "en": "A corner with a quilted mustard armchair against a peach and grey wall."
        },
        "imgs": [
-        "img/l0-r.jpg"
+        "media/img/mxbzlis3-1000227579.jpg",
+        "img/teal-amber-chairs.jpg"
        ],
        "name": {
         "ar": "لوكيشن 0",
         "en": "Location 0"
        },
-       "reel": "",
-       "cover": "img/l0-r.jpg",
+       "reel": "media/img/mxbyz65w-1000227569.jpg",
+       "cover": "media/img/mxbyywfp-1000227572.jpg",
        "reels": true,
-       "podcast": false,
+       "podcast": true,
        "extraTag": {
         "ar": "",
         "en": ""
@@ -575,19 +581,18 @@ window.CONTENT = {
         "en": "A navy velvet Chesterfield sofa with lit wooden shelving."
        },
        "imgs": [
-        "img/blue-velvet.jpg",
-        "img/l1-p.jpg",
-        "img/l1-r.jpg",
         "img/teal-sofa.jpg",
-        "img/behind-camera.jpg"
+        "img/behind-camera.jpg",
+        "media/img/mxbzed7a-1000227578.jpg"
        ],
        "name": {
         "ar": "لوكيشن 1",
         "en": "Location 1"
        },
-       "reel": "img/l1-r.jpg",
+       "reel": "media/img/mxbzdsw7-1000227578.jpg",
        "cover": "img/blue-velvet.jpg",
        "reels": true,
+       "hidden": false,
        "podcast": true,
        "extraTag": {
         "ar": "",
@@ -600,17 +605,17 @@ window.CONTENT = {
         "en": "Turquoise and beige armchairs, an indoor tree, floating shelves and a wall clock."
        },
        "imgs": [
-        "img/teal-amber-chairs.jpg",
-        "img/l2-p.jpg",
-        "img/l2-r.jpg",
         "img/teal-amber-wide.jpg",
+        "img/teal-amber-chairs.jpg",
+        "img/l2-r.jpg",
+        "img/l2-p.jpg",
         "img/rode-mic.jpg"
        ],
        "name": {
         "ar": "لوكيشن 2",
         "en": "Location 2"
        },
-       "reel": "img/l2-r.jpg",
+       "reel": "media/img/mxbzhfr9-1000227568.jpg",
        "cover": "img/teal-amber-chairs.jpg",
        "reels": true,
        "podcast": true,
@@ -625,16 +630,16 @@ window.CONTENT = {
         "en": "A green velvet sofa against a blue wall with a wooden floor lamp."
        },
        "imgs": [
-        "img/l3-p.jpg",
-        "img/l3-r.jpg",
-        "img/green-velvet.jpg"
+        "media/img/mxbzjdlk-1000227573.jpg",
+        "img/green-velvet.jpg",
+        "img/l3-p.jpg"
        ],
        "name": {
         "ar": "لوكيشن 3",
         "en": "Location 3"
        },
-       "reel": "img/l3-r.jpg",
-       "cover": "img/l3-p.jpg",
+       "reel": "media/img/mxbzipao-1000227567.jpg",
+       "cover": "media/img/mxbzigej-1000227570.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -656,15 +661,16 @@ window.CONTENT = {
         "en": "A vintage wooden rocking chair, an antique telephone and olive walls."
        },
        "imgs": [
-        "img/l4-p.jpg",
-        "img/l4-r.jpg"
+        "media/img/mxbzpswd-1000227593.jpg",
+        "media/img/mxbzvs5m-1000227589.jpg",
+        "media/img/mxbzsnce-1000227587.jpg"
        ],
        "name": {
         "ar": "لوكيشن 4",
         "en": "Location 4"
        },
-       "reel": "img/l4-r.jpg",
-       "cover": "img/l4-p.jpg",
+       "reel": "media/img/mxbzou5q-1000227593.jpg",
+       "cover": "media/img/mxbzpa11-1000227594.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -681,14 +687,14 @@ window.CONTENT = {
         "img/colorful-set.jpg",
         "img/l5-p.jpg",
         "img/l5-r.jpg",
-        "img/amber-magenta.jpg",
-        "img/lighting.jpg"
+        "img/lighting.jpg",
+        "media/img/mxbzr2zy-1000227582.jpg"
        ],
        "name": {
         "ar": "لوكيشن 5",
         "en": "Location 5"
        },
-       "reel": "img/l5-r.jpg",
+       "reel": "media/img/mxbzrx2m-1000227582.jpg",
        "cover": "img/colorful-set.jpg",
        "reels": true,
        "podcast": true,
@@ -703,17 +709,18 @@ window.CONTENT = {
         "en": "A cream sofa, a turquoise wall and hanging rattan lamps."
        },
        "imgs": [
+        "media/img/mxbzv1b4-1000227580.jpg",
         "img/boho-sofa.jpg",
-        "img/l6-p.jpg",
-        "img/l6-r.jpg",
-        "img/boho-corner.jpg"
+        "media/img/mxbzvga2-1000227585.jpg",
+        "img/boho-corner.jpg",
+        "media/img/mxbzwfdh-1000227596.jpg"
        ],
        "name": {
         "ar": "لوكيشن 6",
         "en": "Location 6"
        },
-       "reel": "img/l6-r.jpg",
-       "cover": "img/boho-sofa.jpg",
+       "reel": "media/img/mxbzug3h-1000227586.jpg",
+       "cover": "media/img/mxbzuqub-1000227588.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -735,15 +742,15 @@ window.CONTENT = {
         "en": "A large brown armchair, a striped orange wall and a navy cabinet."
        },
        "imgs": [
-        "img/l7-p.jpg",
-        "img/l7-r.jpg"
+        "media/img/mxbzxr8k-1000227612.jpg",
+        "img/l7-p.jpg"
        ],
        "name": {
         "ar": "لوكيشن 7",
         "en": "Location 7"
        },
-       "reel": "img/l7-r.jpg",
-       "cover": "img/l7-p.jpg",
+       "reel": "media/img/mxbzx2bz-1000227605.jpg",
+       "cover": "media/img/mxbzx7bx-1000227602.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -757,17 +764,17 @@ window.CONTENT = {
         "en": "A red-brick wall with lit black shelving, set with a cream sofa or two armchairs."
        },
        "imgs": [
-        "img/l8-p.jpg",
-        "img/l8-r.jpg",
         "img/brick-wall.jpg",
-        "img/egyptian-brick.jpg"
+        "img/egyptian-brick.jpg",
+        "img/l8-p.jpg",
+        "img/l8-r.jpg"
        ],
        "name": {
         "ar": "لوكيشن 8",
         "en": "Location 8"
        },
-       "reel": "img/l8-r.jpg",
-       "cover": "img/l8-p.jpg",
+       "reel": "media/img/mxbzztxb-1000227600.jpg",
+       "cover": "media/img/mxbzzo7j-1000227606.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -781,9 +788,10 @@ window.CONTENT = {
         "en": "A mustard sofa against a blue and orange wave wall."
        },
        "imgs": [
+        "img/l9-r.jpg",
         "img/mustard-sofa.jpg",
         "img/l9-p.jpg",
-        "img/l9-r.jpg",
+        "media/img/mxc01hfx-1000227607.jpg",
         "img/orange-couch.jpg"
        ],
        "name": {
@@ -791,7 +799,7 @@ window.CONTENT = {
         "en": "Location 9"
        },
        "reel": "img/l9-r.jpg",
-       "cover": "img/mustard-sofa.jpg",
+       "cover": "media/img/mxc00og7-1000227601.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -805,6 +813,7 @@ window.CONTENT = {
         "en": "Two patterned armchairs, an olive wall and a long wooden sideboard."
        },
        "imgs": [
+        "media/img/mxc02e52-1000227603.jpg",
         "img/l10-p.jpg",
         "img/l10-r.jpg"
        ],
@@ -813,7 +822,7 @@ window.CONTENT = {
         "en": "Location 10"
        },
        "reel": "img/l10-r.jpg",
-       "cover": "img/l10-p.jpg",
+       "cover": "media/img/mxc026ca-1000227604.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -864,15 +873,18 @@ window.CONTENT = {
         "en": "An executive walnut desk, navy walls and lit bookshelves."
        },
        "imgs": [
+        "media/img/mxc06ei4-1000227626.jpg",
         "img/l12-p.jpg",
-        "img/l12-r.jpg"
+        "img/l12-r.jpg",
+        "media/img/mxc06o4t-1000227615.jpg",
+        "media/img/mxc06vb7-1000227617.jpg"
        ],
        "name": {
         "ar": "لوكيشن 12",
         "en": "Location 12"
        },
-       "reel": "img/l12-r.jpg",
-       "cover": "img/l12-p.jpg",
+       "reel": "media/img/mxc067mj-1000227623.jpg",
+       "cover": "img/l12-r.jpg",
        "reels": true,
        "podcast": true,
        "extraTag": {
@@ -1576,76 +1588,76 @@ window.CONTENT = {
    },
    "items": [
     {
-     "dur": "0:45",
+     "dur": "0:35",
      "name": {
-      "ar": "اسم العميل",
-      "en": "Client name"
+      "ar": "بشمهندس احمد سامي ",
+      "en": "Eng Ahmed samy "
      },
      "work": {
       "ar": "بودكاست · لوكيشن 8",
       "en": "Podcast · Location 8"
      },
      "quote": {
-      "ar": "هنا جملة قصيرة من رأي العميل",
-      "en": "A short line from the client's review goes here"
+      "ar": "بصراحة بشكرهم جدا جدا علي حرصهم انهم يطلعوا افضل كوالتي موجودة",
+      "en": "Honestly, I’m so grateful to them for their commitment to delivering the best possible quality."
      },
      "stars": 5,
-     "video": "",
-     "poster": "img/l8-p.jpg"
+     "video": "https://drive.google.com/file/d/1GTHQm3FgNWiCHh4NJWJJa-4gc8CZ-dy9/view?usp=sharing",
+     "poster": "media/img/mxbry89g-screenshot-2026-12-06-at-1-44-44a-pm.png"
     },
     {
-     "dur": "0:30",
+     "dur": "0:46",
      "name": {
-      "ar": "اسم البراند",
-      "en": "Brand name"
+      "ar": "دكتور هند يحيي",
+      "en": "Dr Hend yehya"
      },
      "work": {
-      "ar": "ريلز · Hook Reel",
-      "en": "Reels · Hook Reel"
+      "ar": "بودكاست · غرفة 5",
+      "en": "Podcast · Room 5"
      },
      "quote": {
-      "ar": "هنا جملة قصيرة من رأي العميل",
-      "en": "A short line from the client's review goes here"
+      "ar": "انا معاهم علطول ",
+      "en": "I’m always with them."
      },
      "stars": 5,
-     "video": "",
-     "poster": "img/amber-magenta.jpg"
+     "video": "https://drive.google.com/file/d/1dzQtPmjo7c54LkUWbA3hG3h7IO_fsvta/view?usp=sharing",
+     "poster": "media/img/mxc5zy7b-screenshot-2026-12-06-at-8-17-33a-pm.png"
     },
     {
-     "dur": "1:00",
+     "dur": "0:32",
      "name": {
-      "ar": "اسم العميل",
-      "en": "Client name"
+      "ar": "عبدالله غريب ",
+      "en": "Abdullah Gharib"
+     },
+     "work": {
+      "ar": "ريلز · Reel",
+      "en": "Reels · Reel"
+     },
+     "quote": {
+      "ar": "اللوكيشنز كلها حلوة و متنوعة ",
+      "en": "All the locations are great and diverse."
+     },
+     "stars": 5,
+     "video": "https://drive.google.com/file/d/13yTFnCLfoh05MJwWbCcePqBjPI-CE6DJ/view?usp=sharing",
+     "poster": "media/img/mxc5q1a2-screenshot-2026-12-06-at-8-03-13a-pm.png"
+    },
+    {
+     "dur": "0:41",
+     "name": {
+      "ar": "بشمهندس آحمد ايهاب ",
+      "en": "Eng Ahmed Ehab"
      },
      "work": {
       "ar": "بودكاست · لوكيشن 6",
       "en": "Podcast · Location 6"
      },
      "quote": {
-      "ar": "هنا جملة قصيرة من رأي العميل",
-      "en": "A short line from the client's review goes here"
+      "ar": "الناس دي بروفيشنال بجد ",
+      "en": "These people are truly professional."
      },
      "stars": 5,
-     "video": "",
-     "poster": "img/l6-p.jpg"
-    },
-    {
-     "dur": "0:40",
-     "name": {
-      "ar": "اسم العميل",
-      "en": "Client name"
-     },
-     "work": {
-      "ar": "إيجار قاعة · غرفة 5",
-      "en": "Hall rental · Room 5"
-     },
-     "quote": {
-      "ar": "هنا جملة قصيرة من رأي العميل",
-      "en": "A short line from the client's review goes here"
-     },
-     "stars": 5,
-     "video": "",
-     "poster": "img/l12-p.jpg"
+     "video": "https://drive.google.com/file/d/1nWxflxaT74vbnmE1nf48vqggfGCuw5b-/view?usp=sharing",
+     "poster": "media/img/mxc5tulp-screenshot-2026-12-06-at-8-12-26a-pm.png"
     },
     {
      "dur": "0:35",
@@ -1663,6 +1675,7 @@ window.CONTENT = {
      },
      "stars": 5,
      "video": "",
+     "hidden": true,
      "poster": "img/l9-p.jpg"
     }
    ],
