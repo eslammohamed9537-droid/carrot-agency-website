@@ -7,6 +7,7 @@ import { PrismaService } from '../common/prisma.service';
 import { isObj, optStr } from '../common/util';
 import { Admin, CurrentMe } from '../auth/auth.guard';
 import { can, type Me } from '../auth/perms';
+import { PushService } from '../push/push';
 
 const STATUSES = ['new', 'contacted', 'no_answer', 'waiting', 'confirmed', 'done', 'cancelled'];
 const PHONE_RE = /^[0-9+() -]{7,20}$/;
@@ -68,7 +69,7 @@ export class BookingsController {
   /* new, changed and deleted bookings, pushed to open dashboards */
   private events = new Subject<{ type: 'insert' | 'update' | 'delete'; row?: ReturnType<typeof out>; id?: number }>();
 
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private push: PushService) {}
 
   /* the form on the site; anyone can send, with limits */
   @Post() @HttpCode(201) @Throttle({ default: { limit: 6, ttl: 10 * 60_000 } })
@@ -92,6 +93,9 @@ export class BookingsController {
       },
     });
     this.events.next({ type: 'insert', row: out(row) });
+    /* a notification on the team's phones; the visitor never waits for it */
+    const agency = /^عضوية إيجنسي/.test(row.service || '');
+    this.push.toTeam({ title: (agency ? '🔔 طلب إيجنسي جديد: ' : '🔔 طلب حجز جديد: ') + row.name, body: [row.service, row.location, [row.preferredDate, row.preferredTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || row.phone, tag: 'booking-' + row.id, url: '/admin.html#booking-' + row.id }).catch(() => {});
     return { ok: true };
   }
 

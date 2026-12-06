@@ -21,6 +21,7 @@ model User {
   resetExpires DateTime? @map("reset_expires")
   createdAt    DateTime @default(now()) @map("created_at")
   admin        Admin?
+  pushSubs     PushSub[]
 
   @@map("users")
 }
@@ -102,4 +103,25 @@ model Booking {
   @@index([createdAt])
   @@index([followUpAt])
   @@map("bookings")
+}
+
+/// a phone or computer that gets notifications for new bookings (Web Push)
+model PushSub {
+  id        Int      @id @default(autoincrement())
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("push_subs")
+}
+
+/// small server settings, such as the Web Push keys made on the first start
+model AppSetting {
+  key   String @id
+  value String
+
+  @@map("app_settings")
 }

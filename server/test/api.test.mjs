@@ -202,6 +202,21 @@ test('bookings: follow-up, responsible person, history, manual requests', async 
   assert.equal((await owner.call('DELETE', '/api/bookings/' + b.id)).status, 204);
 });
 
+test('push notifications: key, subscribe, test, unsubscribe', async () => {
+  const k = await desk.call('GET', '/api/push/key');
+  assert.equal(k.status, 200); assert.ok(/^[A-Za-z0-9_-]{80,}$/.test(k.data.key), 'keys made on start');
+  assert.equal((await owner.call('GET', '/api/push/key')).data.key, k.data.key, 'the same keys for everyone');
+  assert.equal((await writer.call('GET', '/api/push/key')).status, 403, 'no bookings, no notifications');
+  assert.equal((await anon.call('POST', '/api/push/subscribe', {})).status, 401);
+  const sub = { endpoint: 'https://127.0.0.1:9/push/abc', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+  assert.equal((await desk.call('POST', '/api/push/subscribe', { endpoint: 'http://x', keys: sub.keys })).status, 400);
+  assert.equal((await desk.call('POST', '/api/push/subscribe', sub)).status, 200);
+  assert.equal((await owner.call('POST', '/api/push/subscribe', sub)).status, 200, 'the same browser, someone else signed in');
+  assert.equal((await owner.call('POST', '/api/push/test')).status, 200);
+  assert.equal((await desk.call('POST', '/api/push/unsubscribe', sub)).status, 200);
+  assert.equal((await owner.call('POST', '/api/push/unsubscribe', sub)).status, 200);
+});
+
 test('media: upload, list, refuse wrong types, delete', async () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const form = () => { const f = new FormData(); f.append('file', new Blob([png], { type: 'image/png' }), 'My Photo!.png'); return f; };

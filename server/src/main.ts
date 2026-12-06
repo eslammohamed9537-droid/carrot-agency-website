@@ -42,6 +42,9 @@ async function main() {
       res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).sendFile(site(f));
     });
   }
+  /* the dashboard's notification worker and its home-screen app file */
+  app.use('/sw.js', (_req: express.Request, res: express.Response) => res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/javascript; charset=utf-8' }).sendFile(site('sw.js')));
+  app.use('/admin.webmanifest', (_req: express.Request, res: express.Response) => res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'application/manifest+json' }).sendFile(site('admin.webmanifest')));
   for (const f of ['ui.js', 'video.js', 'agencies.js', 'pics.js']) app.use('/' + f, (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-cache').sendFile(site(f)));
 
   app.enableShutdownHooks();

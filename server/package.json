@@ -24,7 +24,8 @@
     "prisma": "6.19.3",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "sharp": "0.34.4"
+    "sharp": "0.34.4",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.16",
@@ -33,6 +34,7 @@
     "@types/express": "5.0.3",
     "@types/multer": "2.0.0",
     "@types/node": "22.18.0",
+    "@types/web-push": "3.6.4",
     "typescript": "5.9.2"
   }
 }

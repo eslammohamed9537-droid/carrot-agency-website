@@ -288,10 +288,75 @@ function cloudChrome() {
    notes and the full history. Every change is one PATCH; the server writes the history. */
 let bookingOpen = null, bookingWho = '', people = [];
 const noteDraft = {}, reminded = new Set();
+/* ---------- notifications on this phone or computer, even with the dashboard closed ----------
+   Web Push: sw.js shows what the server sends (new requests, due follow-ups). iPhone needs the
+   dashboard added to the home screen first (iOS 16.4+). */
+let pushState = 'off'; /* on, off, blocked, unsupported, ios-install */
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && isSecureContext;
+const b64key = k => { const r = atob((k + '='.repeat((4 - k.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function pushCheck() {
+  if (!pushOk()) return pushState = isIOS && !standalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return pushState = 'blocked';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();
+    /* sent again so the device follows whoever is signed in on it */
+    if (sub && Notification.permission === 'granted') { api('POST', '/push/subscribe', sub.toJSON()).catch(() => {}); return pushState = 'on'; }
+  } catch (e) {}
+  return pushState = 'off';
+}
+async function pushOn() {
+  if (isIOS && !standalone()) return pushHelp('ios');
+  if (!pushOk()) { toast('المتصفح ده مش بيدعم الإشعارات. جرّب Chrome.', true); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { if (perm === 'denied') { pushState = 'blocked'; drawBookings(); pushHelp('blocked'); } else toast('لازم توافق على الإشعارات عشان تشتغل.', true); return; }
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' }); await navigator.serviceWorker.ready;
+    const { key } = await api('GET', '/push/key');
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(key) });
+    await api('POST', '/push/subscribe', sub.toJSON());
+    pushState = 'on'; drawBookings();
+    const r = await api('POST', '/push/test'); toast(r.sent ? 'تمام! بعتنالك إشعار تجربة.' : 'الإشعارات اتفعلت.');
+  } catch (e) { toast('منفعش: ' + fail(e, e.message || ''), true); }
+}
+async function pushOff() {
+  try { const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription(); if (sub) { await api('POST', '/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (e) {}
+  pushState = 'off'; drawBookings(); toast('الإشعارات اتقفلت على الجهاز ده');
+}
+function pushHelp(kind) {
+  const m = modal(kind === 'ios' ? 'الإشعارات على الآيفون' : kind === 'on' ? 'الإشعارات على الجهاز ده' : 'الإشعارات مقفولة'), d = h('div', 'push-help');
+  if (kind === 'ios') d.innerHTML = `<p>الآيفون بيبعت إشعارات للداشبورد بس لما تكون متثبتة على الشاشة الرئيسية زي التطبيق:</p><ol><li>افتح <b dir="ltr">carrot-production.com/admin.html</b> من <b>Safari</b>.</li><li>دوس زرار المشاركة (المربع اللي طالع منه سهم لفوق).</li><li>اختار <b>Add to Home Screen</b> (إضافة إلى الشاشة الرئيسية)، وبعدين <b>Add</b>.</li><li>افتح الداشبورد من الأيقونة الجديدة، وادخل بحسابك، وادخل على الحجوزات ودوس <b>🔔 فعّل الإشعارات</b>.</li></ol><small>محتاج iOS 16.4 أو أحدث.</small>`;
+  else if (kind === 'blocked') d.innerHTML = `<p>المتصفح ده قافل الإشعارات للموقع. افتحها كده، وبعدين دوس الزرار تاني:</p><ol><li><b>كروم على الكمبيوتر أو أندرويد:</b> دوس على القفل 🔒 جنب العنوان ← Notifications ← Allow.</li><li><b>آيفون:</b> الإعدادات ← الإشعارات ← Carrot ← اسمح بالإشعارات.</li></ol>`;
+  else {
+    d.innerHTML = '<p>هيوصلك إشعار على الجهاز ده مع كل طلب حجز جديد، ولما ييجي ميعاد متابعة (لو الطلب ليه مسؤول، الإشعار بيروحله هو بس). حتى لو الداشبورد مقفولة.</p>';
+    const row = h('div', 'bk-row'); row.append(btn('ابعت إشعار تجربة', async () => { try { const r = await api('POST', '/push/test'); toast(r.sent ? 'اتبعت' : 'موصلش، جرّب تقفلها وتفتحها تاني', !r.sent); } catch (e) { toast('منفعش: ' + fail(e, ''), true); } }, 'b'), btn('اقفلها على الجهاز ده', () => { m.close(); pushOff(); }, 'b danger'));
+    d.append(row);
+  }
+  m.box.append(d);
+}
+function pushButton() {
+  if (pushState === 'unsupported') return null;
+  if (pushState === 'on') { const w = h('span', 'bk-push on'); w.append(btn('🔔 الإشعارات شغالة', () => pushHelp('on'))); return w; }
+  return btn(pushState === 'blocked' ? '🔕 الإشعارات مقفولة' : '🔔 فعّل الإشعارات', pushState === 'blocked' ? () => pushHelp('blocked') : pushOn, 'b sm main');
+}
+/* a tapped notification opens its request: admin.html#booking-12 (or a message from sw.js when the dashboard is already open) */
+function openFromLink(link) {
+  const m = /#booking-(\d+)$/.exec(link || ''), all = /#bookings$/.test(link || '');
+  if (!m && !all) return;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (!can('bookings')) return;
+  current = 'bookings'; bookingOpen = m ? +m[1] : null; if (m) bookingView = bookingView || 'list';
+  drawSide(); drawEdit();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'carrot-open') openFromLink(e.data.url); });
+
 async function startBookings() {
   try { [bookings, people] = await Promise.all([api('GET', '/bookings'), api('GET', '/bookings/people')]); } catch (e) {}
   if (!bookings.some(b => b.status === 'new') && bookings.length) bookingFilter = bookings.some(isDue) ? 'due' : 'all';
   badge(); remind(true);
+  pushCheck().then(() => { if (current === 'bookings') drawBookings(); });
+  openFromLink(location.hash);
   if (!startBookings.t) startBookings.t = setInterval(() => { remind(); badge(); }, 30_000);
   /* live updates; the browser reconnects by itself if the connection drops */
   if (bookingStream) bookingStream.close();
@@ -310,6 +375,8 @@ async function startBookings() {
 }
 function putBooking(row) { const i = bookings.findIndex(b => b.id === row.id); if (i >= 0) bookings[i] = row; else bookings.unshift(row); }
 function ping(title, body) {
+  /* with phone notifications on, the server already sends this one */
+  if (pushState === 'on') return;
   try { if (Notification.permission === 'granted' && document.hidden) new Notification(title, { body, icon: 'img/icon-192.png' }); } catch (e) {}
 }
 /* follow-ups: due = its time has come; today = later today */
@@ -497,7 +564,7 @@ function drawBookings() {
   [['list', '☰ قايمة'], ['board', '▥ أعمدة']].forEach(([k, t]) => { const c = btn(t, () => { bookingView = k; bookingOpen = null; try { localStorage.setItem('carrot_bk_view', k); } catch (x) {} drawBookings(); }, 'b sm'); c.setAttribute('aria-pressed', String(bookingView === k)); vw.append(c); });
   top.append(vw, btn('📊 تقرير', bookingReport));
   top.append(btn('تنزيل Excel (CSV)', exportCsv));
-  if ('Notification' in window && Notification.permission !== 'granted') top.append(btn('🔔 فعّل الإشعارات', async () => { const r = await Notification.requestPermission(); if (r === 'granted') { toast('هيوصلك إشعار مع كل طلب جديد وكل ميعاد متابعة طول ما الداشبورد مفتوحة.'); drawBookings(); } }));
+  const pb = pushButton(); if (pb) top.append(pb);
   e.append(top);
 
   const base = bookings.filter(ofKind), count = f => base.filter(b => inFilter(b, f)).length;

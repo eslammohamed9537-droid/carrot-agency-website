@@ -6,6 +6,13 @@
 <meta name="robots" content="noindex">
 <title>لوحة التحكم · Carrot Production</title>
 <link rel="icon" type="image/png" href="img/favicon-32.png">
+<link rel="manifest" href="admin.webmanifest">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carrot">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1211">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
@@ -196,6 +203,7 @@ textarea.code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:140
 .bk-msg{background:var(--panel-2);border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .bk-other{display:block;width:100%;text-align:start;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;font-size:13.5px}
 .bk-form{display:grid;gap:12px}.bk-form label{display:grid;gap:5px;font-size:13.5px}.bk-form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bk-push.on .b{border-color:var(--leaf-hi);color:var(--leaf-hi)}.push-help{padding:14px 18px;display:grid;gap:10px;font-size:14.5px;line-height:1.7}.push-help ol{margin:0;padding-inline-start:22px;display:grid;gap:6px}.push-help small{color:var(--muted)}
 .bk-view{display:inline-flex;flex:none;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}.bk-view .b{border:0;border-radius:0;box-shadow:none;background:transparent}.bk-view .b[aria-pressed=true]{background:var(--carrot);color:#1a0f02;font-weight:700}
 .bk-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,1fr);gap:10px;overflow-x:auto;padding-bottom:10px;align-items:start;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
 .bk-col{display:flex;flex-direction:column;min-height:170px;max-height:calc(100vh - 210px);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:14px;scroll-snap-align:start;transition:background .15s,box-shadow .15s}
