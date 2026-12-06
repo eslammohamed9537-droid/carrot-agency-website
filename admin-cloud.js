@@ -419,6 +419,26 @@ const inDays = (n, hour) => { const d = new Date(); d.setDate(d.getDate() + n); 
 /* the first WhatsApp words depend on where the request stands */
 const waText = b => { const a = 'أهلاً ' + b.name.split(' ')[0] + '، معاك ' + (C.site.brand || 'Carrot Production') + ' ', t = isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك';
   return a + ({ no_answer: 'حاولنا نكلمك بخصوص ' + t + '، تحب نكلمك إمتى؟', waiting: 'بنتابع معاك بخصوص ' + t + '، وصلت لقرار؟', confirmed: 'بنأكد معاك الحجز' + (b.preferred_date ? ' يوم ' + [b.preferred_date, b.preferred_time].filter(Boolean).join(' ') : '') + '، مستنيينك', done: 'شكراً إنك صوّرت معانا، رأيك يهمنا' }[b.status] || 'بخصوص ' + t); };
+/* ready WhatsApp replies for the booking card. The owner can replace them in بيانات عامة (site.waReplies).
+   {name} {date} {time} {when} {service} {location} {brand} {address} {maps} {phone} are filled from the request. */
+const WA_REPLIES = [
+  { title: 'أول رد', status: 'new', text: 'أهلاً {name} 👋\nمعاك {brand}، وصلنا طلبك ({service}).\nتحب نتكلم إمتى عشان نظبط التفاصيل؟' },
+  { title: 'تأكيد الميعاد', status: 'confirmed', text: 'أهلاً {name}، حجزك اتأكد ✅\n📅 {when}\n📍 {location}\nالعنوان: {address}\n{maps}\nمستنيينك!' },
+  { title: 'العنوان واللوكيشن', text: 'أهلاً {name}، ده عنوان الاستوديو:\n📍 {address}\n{maps}' },
+  { title: 'تذكير قبلها بيوم', text: 'أهلاً {name} 👋\nبنفكّرك إن ميعادك بكرة {when} في {brand}.\n📍 {address}\n{maps}\nلو في أي تغيير قولنا.' },
+  { title: 'مردّش', status: 'no_answer', text: 'أهلاً {name}، معاك {brand}. حاولنا نكلمك بخصوص طلبك ({service}) ومعرفناش نوصلك. تحب نكلمك إمتى؟' },
+  { title: 'متابعة', status: 'waiting', text: 'أهلاً {name}، بنطمّن عليك بخصوص طلبك ({service}). وصلت لقرار؟ لو عندك أي سؤال إحنا موجودين.' },
+  { title: 'شكراً بعد التصوير', status: 'done', text: 'شكراً يا {name} إنك صوّرت معانا في {brand} 🧡\nرأيك يهمنا جداً، ولو حابب تحجز تاني إحنا موجودين.' },
+];
+const waReplies = () => { const own = (C.site.waReplies || []).filter(r => !r.hidden && L(r.text).trim()); return own.length ? own.map(r => ({ title: L(r.title) || 'رسالة', status: r.status || '', text: L(r.text) })) : WA_REPLIES; };
+function fillReply(t, b) {
+  const site = C.site || {}, first = String(b.name || '').trim().split(/\s+/)[0] || '';
+  const v = { name: first, fullname: b.name || '', date: b.preferred_date || '', time: b.preferred_time || '', when: [b.preferred_date, b.preferred_time].filter(Boolean).join(' · '), service: b.service || '', location: b.location || '',
+    brand: site.brand || 'Carrot Production', address: L(site.address), maps: site.mapsUrl || '', phone: site.phone || '' };
+  /* a line whose every {word} is empty (no date yet, no maps link) is left out */
+  return String(t).split('\n').filter(l => { const ks = [...l.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(k => k in v); return !ks.length || ks.some(k => String(v[k]).trim()); })
+    .map(l => l.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m).replace(/ ?\(\s*\)/g, '')).join('\n').trim();
+}
 const QUICK = [['كلمته ومردّش', 'no_answer'], ['اتكلمنا واتفقنا', 'contacted'], ['هيفكر ويرد', 'waiting'], ['عايز يأجّل', null], ['السعر عالي عليه', null]];
 const FIELD_AR = { name: 'الاسم', phone: 'الموبايل', service: 'الخدمة', location: 'اللوكيشن', preferred_date: 'اليوم', preferred_time: 'الوقت', message: 'الرسالة' };
 function logLine(x) {
@@ -438,6 +458,19 @@ function bookingCard(b) {
   acts.innerHTML = `<a class="b main" target="_blank" rel="noopener" href="https://wa.me/${esc(waOf(phone))}?text=${encodeURIComponent(waText(b))}">واتساب</a><a class="b" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">اتصل <span dir="ltr">${esc(phone)}</span></a>`;
   acts.append(btn('انسخ الرقم', async () => { try { await navigator.clipboard.writeText(phone); toast('الرقم اتنسخ'); } catch (e) { toast(phone); } }));
   d.append(acts);
+
+  /* ready WhatsApp replies: pick one, change it if needed, send */
+  const sw = h('section', 'bk-sec bk-wa'); sw.append(h('h4', '', 'رسايل واتساب جاهزة'));
+  const list = waReplies(), pick = h('div', 'bk-chips'), box = h('textarea'); box.id = 'bkWa'; box.rows = 7; box.dir = 'auto';
+  const send = h('a', 'b main'); send.target = '_blank'; send.rel = 'noopener'; send.textContent = 'ابعتها على واتساب';
+  const upd = () => { send.href = `https://wa.me/${waOf(phone)}?text=${encodeURIComponent(box.value)}`; };
+  let chosen = Math.max(0, list.findIndex(r => r.status === b.status));
+  const choose = i => { chosen = i; box.value = fillReply(list[i].text, b); upd(); [...pick.children].forEach((c, j) => c.setAttribute('aria-pressed', String(j === i))); };
+  list.forEach((r, i) => { const c = btn(r.title, () => choose(i), 'bk-chip'); c.style.setProperty('--c', 'var(--leaf-hi)'); pick.append(c); });
+  box.oninput = upd;
+  send.addEventListener('click', () => { if (manage) patchBooking(b, { note: '📲 بعت على واتساب: ' + list[chosen].title }, 'اتسجلت في الملحوظات').catch(() => {}); });
+  const row2 = h('div', 'bk-row'); row2.append(send, btn('انسخ الرسالة', async () => { try { await navigator.clipboard.writeText(box.value); toast('الرسالة اتنسخت'); } catch (e) { box.select(); } }));
+  sw.append(pick, box, row2); d.append(sw); choose(chosen);
 
   /* status */
   const sec = t => { const x = h('section', 'bk-sec'); x.append(h('h4', '', t)); d.append(x); return x; };
