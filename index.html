@@ -348,6 +348,19 @@ button.work,a.work{cursor:pointer}
 .vm-card.full #vm-close{left:calc(12px + env(safe-area-inset-left,0px))}.vm-card.full #vm-full{left:calc(58px + env(safe-area-inset-left,0px))}
 .vm-card.full .vm-grab .g1{height:calc(64px + env(safe-area-inset-top,0px))}.vm-card.full .vm-grab .g2{display:none}
 .vm-card.full .vm-grip{top:calc(9px + env(safe-area-inset-top,0px))}
+/* wide (landscape) videos: our buttons sit on their own dark bar above the player, so they never cover the player's own seek bar,
+   and on a phone held upright the player gets a square area so its controls fit (the video is letterboxed inside it) */
+.vm-card.wide{display:flex;flex-direction:column;aspect-ratio:auto;overflow:hidden;background:#0b0b0b;width:min(960px,100%,calc((80vh - 56px) * 16 / 9))}
+.vm-card.wide::before{content:"";flex:0 0 56px}
+.vm-card.wide::after{display:none}
+.vm-card.wide .vm-box{position:relative;inset:auto;flex:none;width:100%;aspect-ratio:16/9;border-radius:0}
+.vm-card.wide .vm-grab .g1{right:0;height:56px}.vm-card.wide .vm-grab .g2{display:none}
+.vm-card.wide #vm-close,.vm-card.wide #vm-full{top:9px}
+@media (orientation:portrait) and (max-width:700px){.vm-card.wide .vm-box{aspect-ratio:1/1;max-height:calc(100dvh - 140px)}}
+.vm-card.wide.full::before{flex-basis:calc(56px + env(safe-area-inset-top,0px))}
+.vm-card.wide.full .vm-box{aspect-ratio:auto;flex:1 1 auto;max-height:none}
+.vm-card.wide.full #vm-close,.vm-card.wide.full #vm-full{top:calc(9px + env(safe-area-inset-top,0px))}
+.vm-card.wide.full .vm-grab .g1{height:calc(56px + env(safe-area-inset-top,0px))}
 
 /* social */
 .social{display:flex;flex-wrap:wrap;gap:8px}
