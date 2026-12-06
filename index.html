@@ -319,16 +319,23 @@ button.work,a.work{cursor:pointer}
 .vm-card.wide{width:min(960px,100%,calc(80vh * 16 / 9));aspect-ratio:16/9}
 .vm-box{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:#111}
 .vm-card::after{content:"";position:absolute;inset:0 0 auto;height:84px;border-radius:inherit;border-end-start-radius:0;border-end-end-radius:0;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none;z-index:1;transition:opacity .3s}
-.vm-bar{position:absolute;top:0;left:0;right:64px;height:64px;z-index:2;cursor:grab;touch-action:none}
-.vm-bar:active{cursor:grabbing}
-.vm-grip{position:absolute;top:9px;left:calc((100% + 64px) / 2);translate:-50% 0;width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.vm-card.wide .vm-grip{display:none}
+/* see-through grab areas over the player: the video can be dragged down from almost anywhere,
+   while the middle (play/pause), the bottom bar (player controls) and the top-right corner (the player's own button) stay the player's */
+.vm-grab{position:absolute;inset:0;z-index:2;pointer-events:none}
+.vm-grab i{position:absolute;pointer-events:auto;cursor:grab;touch-action:none}
+.vm-grab i:active{cursor:grabbing}
+.vm-grab .g1{top:0;left:0;right:64px;height:34%}
+.vm-grab .g2{top:64px;right:0;width:64px;height:calc(34% - 64px)}
+.vm-grab .g3{top:34%;bottom:64px;left:0;width:24%}
+.vm-grab .g4{top:34%;bottom:64px;right:0;width:24%}
+.vm-card.free .vm-grab{display:none}
+.vm-grip{position:absolute;top:9px;left:50%;translate:-50% 0;width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.4);z-index:3;pointer-events:none}
 .vm-box video{width:100%;height:100%;object-fit:cover;display:block}
 .vm-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .vm-box .soon{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:24px;text-align:center}
 .vm-box .soon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
 .vm-box .soon p{position:relative;padding:12px 18px;border-radius:calc(18px*var(--rk))}
-.vm #vm-close{position:absolute;top:12px;left:12px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
+.vm #vm-close{position:absolute;z-index:4;top:12px;left:12px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
 .vm #vm-close:active{transform:scale(.88)}
 
 /* social */
@@ -643,7 +650,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 <div class="pop" id="popup" hidden role="dialog" aria-modal="true" aria-labelledby="popTitle"><div class="pop-box" id="popBox"></div></div>
 
 <div class="vm" id="vm" hidden role="dialog" aria-modal="true">
-  <div class="vm-card" id="vmCard"><div class="vm-box" id="vmBox"></div><div class="vm-bar" id="vmBar"><i class="vm-grip"></i></div><button type="button" id="vm-close">×</button></div>
+  <div class="vm-card" id="vmCard"><div class="vm-box" id="vmBox"></div><div class="vm-grab" id="vmGrab"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i></div><i class="vm-grip"></i><button type="button" id="vm-close">×</button></div>
 </div>
 
 <script src="ui.js"></script>
@@ -1105,7 +1112,7 @@ function vmToSrc(){/* the transform that puts the card over the thumbnail it cam
  const keep=vmCard.style.transform;vmCard.style.transform='none';const a=vmCard.getBoundingClientRect();vmCard.style.transform=keep;/* measured where it rests, not where a drag left it */
  return 'translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) scale('+Math.max(b.width/a.width,b.height/a.height,.15)+')'}
 function openVm(v){
- vmBox.innerHTML='';vmCard.classList.toggle('wide',!!v.wide);vmCard.getAnimations().forEach(a=>a.cancel());vm.getAnimations().forEach(a=>a.cancel());vmClosing=false;vmCard.style.transform='';vm.style.removeProperty('--vmo');
+ vmBox.innerHTML='';vmCard.classList.toggle('wide',!!v.wide);vmCard.classList.toggle('free',!(vidOf(v.video)||{}).file&&!(vidOf(v.video)||{}).embed);vmCard.getAnimations().forEach(a=>a.cancel());vm.getAnimations().forEach(a=>a.cancel());vmClosing=false;vmCard.style.transform='';vm.style.removeProperty('--vmo');
  const o=vidOf(v.video);
  if(o&&o.link){window.open(o.link,'_blank','noopener');return}
  if(o&&o.file){const vd=el('video');vd.src=o.file;vd.controls=true;vd.playsInline=true;if(v.poster)vd.poster=v.poster;vmBox.appendChild(vd);vd.play().catch(()=>{})}
