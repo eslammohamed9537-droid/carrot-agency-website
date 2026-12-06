@@ -206,7 +206,9 @@ section{padding-block:48px}
 /* segmented control */
 .seg{display:inline-flex;gap:4px;padding:5px;border-radius:999px}
 .seg button{font:500 15px var(--body);color:var(--muted);background:transparent;border:0;border-radius:999px;padding:8px 18px;cursor:pointer;position:relative;z-index:1}
-.seg button[aria-pressed="true"]{color:#1a0b00;background:linear-gradient(180deg,var(--carrot-hi),var(--carrot));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.seg button{transition:color .35s}
+.seg button[aria-pressed="true"]{color:#1a0b00}
+.seg:not(.has-glass) button[aria-pressed="true"]{background:linear-gradient(180deg,var(--carrot-hi),var(--carrot));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
 
 /* portfolio */
 .rail{display:grid;grid-auto-flow:column;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:6px 18px;scrollbar-width:thin}
@@ -231,23 +233,24 @@ button.work,a.work{cursor:pointer}
 .room-tabs{position:relative;display:flex;width:fit-content;gap:4px;padding:5px;border-radius:999px;overflow-x:auto;max-width:100%;scrollbar-width:none;margin-bottom:22px;isolation:isolate}
 .room-tabs::-webkit-scrollbar{display:none}
 /* the chosen tab sits on a drop of glass that slides, stretches and settles like iOS (the buttons are transparent above it) */
-.room-tabs .tab-glass{position:absolute;top:5px;bottom:5px;left:0;width:0;z-index:-1;border-radius:999px;pointer-events:none;
+.has-glass{position:relative;isolation:isolate}
+.has-glass>.tab-glass{position:absolute;top:5px;bottom:5px;left:0;width:0;z-index:-1;border-radius:999px;pointer-events:none;
   background:linear-gradient(180deg,color-mix(in srgb,var(--carrot-hi) 92%,#fff),var(--carrot) 70%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 6px rgba(120,40,0,.35),0 6px 18px -6px color-mix(in srgb,var(--carrot) 80%,transparent);
   transition:transform .6s cubic-bezier(.3,1.45,.45,1),width .6s cubic-bezier(.3,1.45,.45,1);will-change:transform,width}
-.room-tabs .tab-glass::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);opacity:.75}
-.room-tabs .tab-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:250% 100%;background-position:120% 0;opacity:0}
-.room-tabs .tab-glass.go{animation:tgStretch .6s cubic-bezier(.3,1.2,.5,1)}
-.room-tabs .tab-glass.go::after{animation:tgShine .6s ease-out}
+.has-glass>.tab-glass::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);opacity:.75}
+.has-glass>.tab-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:250% 100%;background-position:120% 0;opacity:0}
+.has-glass>.tab-glass.go{animation:tgStretch .6s cubic-bezier(.3,1.2,.5,1)}
+.has-glass>.tab-glass.go::after{animation:tgShine .6s ease-out}
 @keyframes tgStretch{0%{scale:1 1}35%{scale:1.18 .78;filter:blur(.6px) saturate(1.4)}70%{scale:.96 1.06}100%{scale:1 1}}
 @keyframes tgShine{0%{opacity:1;background-position:120% 0}100%{opacity:0;background-position:-30% 0}}
 /* the new tab's content comes in through a moment of frosted glass, with a faint colour split */
-.room-body.swap>*{animation:roomIn .5s cubic-bezier(.2,.8,.2,1) both}
+.room-body.swap>*,.g-swap{animation:roomIn .5s cubic-bezier(.2,.8,.2,1) both}
 @keyframes roomIn{0%{opacity:0;filter:blur(14px) saturate(1.8) brightness(1.15);transform:translateX(calc(var(--dir,1) * 18px)) scale(.985)}
   25%{opacity:.7;filter:blur(6px) saturate(1.6) drop-shadow(3px 0 0 rgba(255,60,90,.35)) drop-shadow(-3px 0 0 rgba(60,200,255,.35))}
   60%{opacity:1;filter:blur(1px) drop-shadow(1px 0 0 rgba(255,60,90,.15)) drop-shadow(-1px 0 0 rgba(60,200,255,.15))}
   100%{opacity:1;filter:none;transform:none}}
-@media (prefers-reduced-motion:reduce){.room-tabs .tab-glass{transition:none}.room-tabs .tab-glass.go,.room-tabs .tab-glass.go::after,.room-body.swap>*{animation:none}}
+@media (prefers-reduced-motion:reduce){.has-glass>.tab-glass{transition:none}.has-glass>.tab-glass.go,.has-glass>.tab-glass.go::after,.room-body.swap>*,.g-swap{animation:none}}
 /* a tab with its own text, picture, points, prices and button (cyclorama, booking a whole room...) */
 .room-info{display:grid;gap:18px;padding:clamp(16px,3vw,26px);border-radius:calc(26px*var(--rk));margin-bottom:16px}
 .room-info.has-img{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
@@ -887,10 +890,32 @@ function setupWork(s){
   const info=el('span','info glass');info.append(el('strong',null,L(w.title)));if(L(w.by))info.append(el('span',null,L(w.by)));a.appendChild(info);
   r.appendChild(a)})};
  fill('rail-reels',s.reels,false);fill('rail-pods',s.pods,true);fill('rail-vids',s.vids,true);
- document.querySelectorAll('#work .seg button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#work .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  ['reels','pods','vids'].forEach(k=>$('rail-'+k).hidden=b.dataset.t!==k)});
+ const seg=document.querySelector('#work .seg');if(!seg)return;const go=glassTabs(seg);go(seg.querySelector('button[aria-pressed=true]'));
+ seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const dir=go(b);
+  ['reels','pods','vids'].forEach(k=>{const r=$('rail-'+k);r.hidden=b.dataset.t!==k;if(!r.hidden&&dir)glassIn(r,dir)})});
 }
+
+/* iOS-like glass under the chosen button of a tab bar. glassTabs(bar) returns go(button): call it whenever the choice changes.
+   The drop follows its button when fonts load or the screen turns, and on narrow screens the bar scrolls the button to its middle. */
+function glassTabs(bar){
+ const glass=el('i','tab-glass');glass.setAttribute('aria-hidden','true');bar.prepend(glass);bar.classList.add('has-glass');
+ let cur=null;
+ const place=()=>{if(!cur)return;glass.style.width=cur.offsetWidth+'px';glass.style.transform=`translateX(${cur.offsetLeft-glass.offsetLeft}px)`};
+ const still=f=>{glass.style.transition='none';f();void glass.offsetWidth;glass.style.transition=''};
+ if('ResizeObserver' in window){const ro=new ResizeObserver(()=>still(place));ro.observe(bar);observers.push(ro)}
+ /* the tabs change width when the web font arrives */
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>still(place));
+ return b=>{const prev=cur;cur=b;
+  if(!prev){still(place);return 0}
+  if(prev===b)return 0;
+  place();glass.classList.remove('go');void glass.offsetWidth;glass.classList.add('go');
+  if(bar.scrollWidth>bar.clientWidth){const tr=bar.getBoundingClientRect(),br=b.getBoundingClientRect();bar.scrollBy({left:(br.left+br.width/2)-(tr.left+tr.width/2),behavior:'smooth'})}
+  /* which way it moved on screen, for the content to come in from that side */
+  return b.getBoundingClientRect().left>prev.getBoundingClientRect().left?1:-1}
+}
+/* the new content comes in through a moment of frosted glass */
+function glassIn(e,dir){if(!e)return;e.style.setProperty('--dir',dir||1);e.classList.remove('g-swap');void e.offsetWidth;e.classList.add('g-swap')}
 
 /* a room tab's own block: text, picture, points, prices and a button (all optional) */
 function roomInfo(r){
@@ -903,21 +928,13 @@ function roomInfo(r){
 function setupRooms(s){
  const tabs=$('roomTabs'),locsEl=$('locs'),planView=$('planView'),rooms=V(s.rooms).map(r=>Object.assign({},r,{locs:V(r.locs)}));
  const list=(s.showPlan?[{plan:true,name:s.planTab}]:[]).concat(rooms);
- const glass=el('i','tab-glass');glass.setAttribute('aria-hidden','true');tabs.appendChild(glass);tabs.classList.add('has-glass');
- list.forEach((r,i)=>{const b=el('button',null,L(r.name));b.type='button';b.onclick=()=>pick(i);tabs.appendChild(b)});
- const btns=()=>[...tabs.querySelectorAll('button')];let cur=-1;
- /* the glass drop under the chosen tab; it follows the tab when fonts load or the screen turns */
- const place=()=>{const b=btns()[cur];if(!b)return;glass.style.width=b.offsetWidth+'px';glass.style.transform=`translateX(${b.offsetLeft-glass.offsetLeft}px)`};
- if('ResizeObserver' in window){const ro=new ResizeObserver(()=>{glass.style.transition='none';place();void glass.offsetWidth;glass.style.transition=''});ro.observe(tabs);observers.push(ro)}
+list.forEach((r,i)=>{const b=el('button',null,L(r.name));b.type='button';b.onclick=()=>pick(i);tabs.appendChild(b)});
+ const btns=()=>[...tabs.querySelectorAll('button')],go=glassTabs(tabs);let cur=-1;
  locsEl.classList.toggle('inset-right',s.insetSide==='right');locsEl.style.setProperty('--iw',{s:'16%',m:'22%',l:'30%'}[s.insetSize]||'22%');
  function pick(i){
   const r=list[i];if(!r)return;
   const prev=cur;cur=i;btns().forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
-  if(prev<0){glass.style.transition='none';place();void glass.offsetWidth;glass.style.transition=''}
-  else if(prev!==i){place();glass.classList.remove('go');void glass.offsetWidth;glass.classList.add('go');
-   const body=$('roomBody');body.style.setProperty('--dir',(i>prev?1:-1)*(document.documentElement.dir==='rtl'?-1:1));body.classList.remove('swap');void body.offsetWidth;body.classList.add('swap');
-   /* bring the tab to the middle of the bar on narrow screens (works right to left too) */
-   if(tabs.scrollWidth>tabs.clientWidth){const b=btns()[i],tr=tabs.getBoundingClientRect(),br=b.getBoundingClientRect();tabs.scrollBy({left:(br.left+br.width/2)-(tr.left+tr.width/2),behavior:'smooth'})}}
+  const dir=go(btns()[i]);if(prev>=0&&dir){const body=$('roomBody');body.style.setProperty('--dir',dir);body.classList.remove('swap');void body.offsetWidth;body.classList.add('swap')}
   $('roomTitle').textContent=L(r.name);locsEl.innerHTML='';
   planView.hidden=!r.plan;locsEl.hidden=!!r.plan||!(r.locs||[]).length;
   $('roomCount').textContent=r.plan||!r.locs.length?'':(r.locs.length===1?u('oneLoc'):u('nLoc',r.locs.length));
@@ -995,9 +1012,10 @@ function setupBooking(s,id){
  };
 }
 function setupPrices(){
- document.querySelectorAll('#priceTabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#priceTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  document.querySelectorAll('#prices [data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.p)});
+ const bar=$('priceTabs');if(!bar)return;const go=glassTabs(bar);go(bar.querySelector('button[aria-pressed=true]'));
+ bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const dir=go(b);
+  document.querySelectorAll('#prices [data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==b.dataset.p;if(!p.hidden&&dir)glassIn(p,dir)})});
 }
 
 function setupContact(){
