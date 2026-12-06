@@ -326,8 +326,6 @@ button.work,a.work{cursor:pointer}
 .vm-grab i:active{cursor:grabbing}
 .vm-grab .g1{top:0;left:0;right:64px;height:34%}
 .vm-grab .g2{top:64px;right:0;width:64px;height:calc(34% - 64px)}
-.vm-grab .g3{top:34%;bottom:64px;left:0;width:24%}
-.vm-grab .g4{top:34%;bottom:64px;right:0;width:24%}
 .vm-card.free .vm-grab{display:none}
 .vm-grip{position:absolute;top:9px;left:50%;translate:-50% 0;width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.4);z-index:3;pointer-events:none}
 .vm-box video{width:100%;height:100%;object-fit:cover;display:block}
@@ -337,6 +335,19 @@ button.work,a.work{cursor:pointer}
 .vm-box .soon p{position:relative;padding:12px 18px;border-radius:calc(18px*var(--rk))}
 .vm #vm-close{position:absolute;z-index:4;top:12px;left:12px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
 .vm #vm-close:active{transform:scale(.88)}
+.vm #vm-full{position:absolute;z-index:4;top:12px;left:58px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;display:grid;place-items:center;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
+.vm #vm-full:active{transform:scale(.88)}
+.vm #vm-full svg{width:18px;height:18px}
+.vm #vm-full .i-off,.vm-card.full #vm-full .i-on{display:none}
+.vm-card.full #vm-full .i-off{display:inline}
+/* full screen inside the site: the card fills the whole screen, edge to edge (iPhone has no real full screen for embedded players) */
+.vm.fs{padding:0;background:#000}
+.vm-card.full{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border-radius:0;box-shadow:none}
+.vm-card.full::after{border-radius:0}
+.vm-card.full #vm-close,.vm-card.full #vm-full{top:calc(12px + env(safe-area-inset-top,0px))}
+.vm-card.full #vm-close{left:calc(12px + env(safe-area-inset-left,0px))}.vm-card.full #vm-full{left:calc(58px + env(safe-area-inset-left,0px))}
+.vm-card.full .vm-grab .g1{height:calc(64px + env(safe-area-inset-top,0px))}.vm-card.full .vm-grab .g2{display:none}
+.vm-card.full .vm-grip{top:calc(9px + env(safe-area-inset-top,0px))}
 
 /* social */
 .social{display:flex;flex-wrap:wrap;gap:8px}
@@ -650,7 +661,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 <div class="pop" id="popup" hidden role="dialog" aria-modal="true" aria-labelledby="popTitle"><div class="pop-box" id="popBox"></div></div>
 
 <div class="vm" id="vm" hidden role="dialog" aria-modal="true">
-  <div class="vm-card" id="vmCard"><div class="vm-box" id="vmBox"></div><div class="vm-grab" id="vmGrab"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i></div><i class="vm-grip"></i><button type="button" id="vm-close">×</button></div>
+  <div class="vm-card" id="vmCard"><div class="vm-box" id="vmBox"></div><div class="vm-grab" id="vmGrab"><i class="g1"></i><i class="g2"></i></div><i class="vm-grip"></i><button type="button" id="vm-close">×</button><button type="button" id="vm-full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="i-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
 </div>
 
 <script src="ui.js"></script>
@@ -1126,6 +1137,7 @@ function openVm(v){
 }
 function closeVm(down){
  if(vm.hidden||vmClosing)return;vmClosing=true;
+ if(vmCard.classList.contains('full')){vmCard.classList.remove('full');vm.classList.remove('fs');if(document.fullscreenElement){try{document.exitFullscreen()}catch(_){}}}
  const done=()=>{vm.hidden=true;vmBox.innerHTML='';vmCard.style.transform='';vm.style.removeProperty('--vmo');vmCard.getAnimations().forEach(a=>a.cancel());vm.getAnimations().forEach(a=>a.cancel());vmClosing=false;document.body.style.overflow='';if(vmFrom&&vmFrom.focus)vmFrom.focus({preventScroll:true})};
  if(vmCalm()){done();return}
  const now=vmCard.style.transform||'none',to=down===true?null:vmToSrc();
@@ -1135,7 +1147,7 @@ function closeVm(down){
 }
 /* drag the video down to close it: from the grab bar over a video player, or anywhere for the rest */
 let vmDrag=null,vmDragged=false;
-vm.addEventListener('pointerdown',e=>{if(vmClosing||e.button>0||e.target.closest('#vm-close'))return;vmDrag={x:e.clientX,y:e.clientY,on:false,d:0,v:0,t:performance.now()}});
+vm.addEventListener('pointerdown',e=>{if(vmClosing||e.button>0||e.target.closest('#vm-close,#vm-full'))return;vmDrag={x:e.clientX,y:e.clientY,on:false,d:0,v:0,t:performance.now()}});
 vm.addEventListener('pointermove',e=>{if(!vmDrag)return;const dx=e.clientX-vmDrag.x,dy=e.clientY-vmDrag.y;
  if(!vmDrag.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;if(dy<=0||Math.abs(dx)>Math.abs(dy)){vmDrag=null;return}vmDrag.on=true;try{vm.setPointerCapture(e.pointerId)}catch(_){}}
  const t=performance.now(),d=Math.max(0,dy);vmDrag.v=(d-vmDrag.d)/Math.max(t-vmDrag.t,1);vmDrag.d=d;vmDrag.t=t;
@@ -1145,6 +1157,19 @@ const vmDrop=()=>{if(!vmDrag)return;const g=vmDrag;vmDrag=null;if(!g.on)return;v
  const from=vmCard.style.transform;vmCard.style.transform='';vm.style.removeProperty('--vmo');
  vmCard.animate([{transform:from},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,1.4,.4,1)'})};
 vm.addEventListener('pointerup',vmDrop);vm.addEventListener('pointercancel',vmDrop);
+/* full screen: real full screen where the browser allows it (Android, computers), and the card fills the screen either way */
+function vmFull(on){
+ if(on===vmCard.classList.contains('full'))return;
+ const a=vmCard.getBoundingClientRect();
+ vmCard.classList.toggle('full',on);vm.classList.toggle('fs',on);$('vm-full').setAttribute('aria-label',u(on?'unfull':'full'));
+ if(on){try{const r=vm.requestFullscreen||vm.webkitRequestFullscreen;if(r&&!document.fullscreenElement){const p=r.call(vm);if(p&&p.catch)p.catch(()=>{})}}catch(_){}}
+ else if(document.fullscreenElement){try{document.exitFullscreen()}catch(_){}}
+ if(vmCalm())return;
+ const b=vmCard.getBoundingClientRect();
+ vmCard.animate([{transform:'translate('+(a.left+a.width/2-b.left-b.width/2)+'px,'+(a.top+a.height/2-b.top-b.height/2)+'px) scale('+(a.width/b.width)+','+(a.height/b.height)+')'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1.1,.36,1)'});
+}
+$('vm-full').onclick=()=>vmFull(!vmCard.classList.contains('full'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&vmCard.classList.contains('full'))vmFull(false)});
 $('vm-close').onclick=()=>closeVm();vm.onclick=e=>{if(e.target===vm&&!vmDragged)closeVm()};
 addEventListener('keydown',e=>{if(!vm.hidden&&e.key==='Escape')closeVm()});
 /* keep Tab inside an open popup so keyboard users do not get lost behind it */
@@ -1339,7 +1364,7 @@ function render(){
  $('headerCta').textContent=L(S.headerCta);$('headerCta').hidden=!L(S.headerCta);$('headerCta').href=S.headerCtaLink||'#contact';
  $('footLeft').textContent='© '+S.footerYear+' '+S.brand+(L(S.footerLeft)?' · '+L(S.footerLeft):'');$('footTag').textContent=L(S.footerTag);
  const lang=$('langBtn');lang.textContent=u('langBtn');lang.setAttribute('aria-label',u('langAria'));
- ['lb-close','vm-close'].forEach(i=>$(i).setAttribute('aria-label',u('close')));$('lb-prev').setAttribute('aria-label',u('prev'));$('lb-next').setAttribute('aria-label',u('next'));
+ ['lb-close','vm-close'].forEach(i=>$(i).setAttribute('aria-label',u('close')));$('vm-full').setAttribute('aria-label',u('full'));$('lb-prev').setAttribute('aria-label',u('prev'));$('lb-next').setAttribute('aria-label',u('next'));
  lb.setAttribute('aria-label',u('lbLabel'));vm.setAttribute('aria-label',u('vmLabel'));
 
  /* floating WhatsApp: after the hero, hidden over the contact section */
