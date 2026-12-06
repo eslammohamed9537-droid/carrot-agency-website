@@ -116,7 +116,9 @@ p{margin:0}
 .mascot .rig img{position:absolute;inset:0;width:100%;height:100%}
 .mascot .rig .legb{transform-origin:35% 78%;animation:mLegB var(--ms,.62s) ease-in-out infinite}
 .mascot .rig .legf{transform-origin:55% 79.5%;animation:mLegF var(--ms,.62s) ease-in-out infinite}
-.mascot .bob:has(.rig),.mascot.two .pose-run:has(.rig){animation-duration:calc(var(--ms,.62s) / 4)}
+.mascot .bob:has(.rig){animation-duration:calc(var(--ms,.62s) / 4)}
+/* the running pose has two animations (bob, show/hide): only the bob is sped up */
+.mascot.two .pose-run:has(.rig){animation-duration:calc(var(--ms,.62s) / 4),var(--md,24s)}
 @keyframes mLegB{0%,100%{transform:rotate(13deg)}50%{transform:rotate(-17deg)}}
 @keyframes mLegF{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(17deg)}}
 .mascot.stand .rig img{animation:none}
