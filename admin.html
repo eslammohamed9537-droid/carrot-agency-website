@@ -739,15 +739,23 @@ const SCHEMA={
   {g:'خريطة المكان'},
   {k:'showPlan',t:'bool',l:'اعرض تاب الخريطة'},{k:'planTab',t:'text',l:'اسم التاب'},{k:'planImg',t:'img',l:'صورة الخريطة'},{k:'planText',t:'text',l:'الكلام تحت الخريطة'},
   {g:'الغرف'},
-  {k:'rooms',t:'list',l:'الغرف',title:i=>L(i.name)+' · '+(i.locs||[]).length+' لوكيشن',of:[
-    {k:'name',t:'text',l:'اسم الغرفة'},
-    {k:'locs',t:'list',l:'اللوكيشنز',title:i=>(L(i.name)||'لوكيشن')+(i.reel?'':' · ⚠ من غير صورة بالطول'),thumb:i=>i.cover,of:[
+  {k:'rooms',t:'list',l:'التابات (الغرف وغيرها)',s:'كل واحد تاب فوق اللوكيشنز. اسحب بالأسهم عشان ترتبهم',title:i=>L(i.name)+' · '+(i.locs||[]).length+' لوكيشن',of:[
+    {k:'name',t:'text',l:'اسم الغرفة',s:'ده اسم التاب. ممكن يكون غرفة أو أي حاجة تانية زي سيكلوراما أو حجز الغرفة بالكامل'},
+    {k:'about',t:'area',l:'كلام عن التاب ده',s:'اختياري: بيظهر فوق اللوكيشنز (أو لوحده لو مفيش لوكيشنز)'},
+    {k:'aboutImg',t:'img',l:'صورة جنب الكلام',s:'اختياري'},
+    {k:'points',t:'plist',l:'نقط مميزة',s:'اختياري، مثلاً: خلفية بيضا 6 متر',item:'text',make:()=>T()},
+    {k:'prices',t:'list',l:'أسعار',s:'اختياري',title:i=>L(i.label)+' '+(i.price||''),make:()=>({label:T(),price:''}),of:[{k:'label',t:'text',l:'البند'},{k:'price',t:'str',l:'السعر',s:'مثلاً 1500 ج / ساعة'}]},
+    {k:'btnText',t:'text',l:'زرار',s:'اختياري، مثلاً: احجز السيكلوراما'},
+    {k:'btnLink',t:'choice',l:'الزرار بيودّي فين',opts:[['whatsapp','واتساب'],['#booking-1','فورم الحجز'],['custom','لينك تاني']],view:o=>['whatsapp','#booking-1'].includes(o.btnLink||'whatsapp')?(o.btnLink||'whatsapp'):'custom',set:v=>v==='custom'?'https://':v,when:o=>!!L(o.btnText)},
+    {k:'btnLink',t:'str',l:'اللينك',dir:'ltr',when:o=>!!L(o.btnText)&&!['whatsapp','#booking-1',''].includes(o.btnLink||'')},
+    {k:'btnMsg',t:'text',l:'رسالة الواتساب',s:'فاضي = كلام الزرار واسم التاب',when:o=>!!L(o.btnText)&&(o.btnLink||'whatsapp')==='whatsapp'},
+    {k:'locs',t:'list',l:'اللوكيشنز',s:'اختياري: سيبها فاضية لو التاب ده كلام وأسعار بس',title:i=>(L(i.name)||'لوكيشن')+(i.reel?'':' · ⚠ من غير صورة بالطول'),thumb:i=>i.cover,of:[
       {k:'name',t:'text',l:'الاسم'},{k:'desc',t:'area',l:'الوصف'},
       {k:'cover',t:'img',l:'الصورة الكبيرة (بالعرض)',s:'لقطة البودكاست'},{k:'reel',t:'img',l:'الصورة الصغيرة اللي فوقها (بالطول)',s:'لقطة الريلز. غيّرها لما تغيّر شكل الست، وبتظهر كمان في صور اللوكيشن'},
       {k:'imgs',t:'imgs',l:'صور اللوكيشن',s:'اللي بتظهر لما العميل يدوس'},
       {k:'reels',t:'bool',l:'ينفع ريلز'},{k:'podcast',t:'bool',l:'ينفع بودكاست'},{k:'extraTag',t:'text',l:'تاج إضافي',s:'اختياري'}
     ],make:()=>({name:T('لوكيشن جديد','New location'),desc:T(),cover:'',reel:'',imgs:[],reels:true,podcast:true,extraTag:T()})}
-  ],make:()=>({name:T('غرفة جديدة','New room'),locs:[]})},
+  ],make:()=>({name:T('تاب جديد','New tab'),locs:[]})},
   ...NAV
  ],
  reviews:[

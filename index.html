@@ -228,9 +228,40 @@ button.work,a.work{cursor:pointer}
 .note{color:var(--muted);font-size:13.5px;margin-top:6px}
 
 /* rooms */
-.room-tabs{display:flex;width:fit-content;gap:4px;padding:5px;border-radius:999px;overflow-x:auto;max-width:100%;scrollbar-width:none;margin-bottom:22px}
-.room-tabs button{flex:none;font:500 15px var(--body);color:var(--muted);background:transparent;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;white-space:nowrap}
-.room-tabs button[aria-pressed="true"]{color:#1a0b00;background:linear-gradient(180deg,var(--carrot-hi),var(--carrot));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.room-tabs{position:relative;display:flex;width:fit-content;gap:4px;padding:5px;border-radius:999px;overflow-x:auto;max-width:100%;scrollbar-width:none;margin-bottom:22px;isolation:isolate}
+.room-tabs::-webkit-scrollbar{display:none}
+/* the chosen tab sits on a drop of glass that slides, stretches and settles like iOS (the buttons are transparent above it) */
+.room-tabs .tab-glass{position:absolute;top:5px;bottom:5px;left:0;width:0;z-index:-1;border-radius:999px;pointer-events:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--carrot-hi) 92%,#fff),var(--carrot) 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 6px rgba(120,40,0,.35),0 6px 18px -6px color-mix(in srgb,var(--carrot) 80%,transparent);
+  transition:transform .6s cubic-bezier(.3,1.45,.45,1),width .6s cubic-bezier(.3,1.45,.45,1);will-change:transform,width}
+.room-tabs .tab-glass::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);opacity:.75}
+.room-tabs .tab-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:250% 100%;background-position:120% 0;opacity:0}
+.room-tabs .tab-glass.go{animation:tgStretch .6s cubic-bezier(.3,1.2,.5,1)}
+.room-tabs .tab-glass.go::after{animation:tgShine .6s ease-out}
+@keyframes tgStretch{0%{scale:1 1}35%{scale:1.18 .78;filter:blur(.6px) saturate(1.4)}70%{scale:.96 1.06}100%{scale:1 1}}
+@keyframes tgShine{0%{opacity:1;background-position:120% 0}100%{opacity:0;background-position:-30% 0}}
+/* the new tab's content comes in through a moment of frosted glass, with a faint colour split */
+.room-body.swap>*{animation:roomIn .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes roomIn{0%{opacity:0;filter:blur(14px) saturate(1.8) brightness(1.15);transform:translateX(calc(var(--dir,1) * 18px)) scale(.985)}
+  25%{opacity:.7;filter:blur(6px) saturate(1.6) drop-shadow(3px 0 0 rgba(255,60,90,.35)) drop-shadow(-3px 0 0 rgba(60,200,255,.35))}
+  60%{opacity:1;filter:blur(1px) drop-shadow(1px 0 0 rgba(255,60,90,.15)) drop-shadow(-1px 0 0 rgba(60,200,255,.15))}
+  100%{opacity:1;filter:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.room-tabs .tab-glass{transition:none}.room-tabs .tab-glass.go,.room-tabs .tab-glass.go::after,.room-body.swap>*{animation:none}}
+/* a tab with its own text, picture, points, prices and button (cyclorama, booking a whole room...) */
+.room-info{display:grid;gap:18px;padding:clamp(16px,3vw,26px);border-radius:calc(26px*var(--rk));margin-bottom:16px}
+.room-info.has-img{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
+.room-info>img{width:100%;border-radius:calc(18px*var(--rk));display:block;aspect-ratio:4/3;object-fit:cover}
+.room-info p{color:var(--muted);white-space:pre-line;margin:0 0 12px}
+.room-info ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.room-info li{display:flex;gap:10px;align-items:flex-start}.room-info li::before{content:"";flex:none;width:8px;height:8px;margin-top:9px;border-radius:50%;background:var(--carrot);box-shadow:0 0 0 4px color-mix(in srgb,var(--carrot) 22%,transparent)}
+.room-info .rp{display:grid;gap:8px;margin:0 0 16px}
+.room-info .rp div{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:calc(14px*var(--rk));background:rgba(255,255,255,.05);border:1px solid var(--glass-edge)}
+.room-info .rp b{font-family:var(--display);color:var(--carrot);white-space:nowrap}
+@media (max-width:760px){.room-info.has-img{grid-template-columns:1fr}}
+.room-tabs button{flex:none;font:500 15px var(--body);color:var(--muted);background:transparent;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;white-space:nowrap;transition:color .35s}
+.room-tabs button[aria-pressed="true"]{color:#1a0b00}
+.room-tabs:not(.has-glass) button[aria-pressed="true"]{background:linear-gradient(180deg,var(--carrot-hi),var(--carrot));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
 .room-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .room-head h3{font-size:26px}
 .room-head span{color:var(--muted);font-size:14.5px}
@@ -685,8 +716,8 @@ const SECTIONS={
  rooms:s=>`<section id="rooms"><div class="wrap">${head(s)}</div><div class="wrap">
    <div class="room-tabs glass" id="roomTabs" role="group" aria-label="${u('rooms')}"></div>
    <div class="room-head"><h3 id="roomTitle"></h3><span id="roomCount"></span></div>
-   <div class="locs" id="locs"></div>
-   <div class="plan glass" id="planView" hidden><img src="${esc(s.planImg)}" loading="lazy" alt="${H(s.planTab)}">${L(s.planText)?`<p>${H(s.planText)}</p>`:''}</div></div></section>`,
+   <div class="room-body" id="roomBody"><div class="room-info glass" id="roomInfo" hidden></div><div class="locs" id="locs"></div>
+   <div class="plan glass" id="planView" hidden><img src="${esc(s.planImg)}" loading="lazy" alt="${H(s.planTab)}">${L(s.planText)?`<p>${H(s.planText)}</p>`:''}</div></div></div></section>`,
 
  reviews:s=>`<section id="reviews"><div class="wrap">${head(s)}<div class="vrev" id="vrev"></div></div></section>`,
 
@@ -861,17 +892,36 @@ function setupWork(s){
   ['reels','pods','vids'].forEach(k=>$('rail-'+k).hidden=b.dataset.t!==k)});
 }
 
+/* a room tab's own block: text, picture, points, prices and a button (all optional) */
+function roomInfo(r){
+ const box=$('roomInfo'),pts=(r.points||[]).filter(p=>L(p)),pr=V(r.prices).filter(p=>L(p.label)||p.price),has=!r.plan&&(L(r.about)||r.aboutImg||pts.length||pr.length||L(r.btnText));
+ box.hidden=!has;box.classList.toggle('has-img',!!r.aboutImg);if(!has){box.innerHTML='';return}
+ const msg=L(r.btnMsg)||(L(r.btnText)+' · '+L(r.name)),link=!r.btnLink||r.btnLink==='whatsapp'?wa(msg):r.btnLink;
+ box.innerHTML=(r.aboutImg?`<img src="${esc(r.aboutImg)}" alt="${H(r.name)}" loading="lazy">`:'')+`<div>${L(r.about)?`<p>${H(r.about)}</p>`:''}${pts.length?`<ul>${pts.map(p=>`<li>${H(p)}</li>`).join('')}</ul>`:''}${pr.length?`<div class="rp">${pr.map(p=>`<div><span>${H(p.label)}</span><b>${esc(p.price)}</b></div>`).join('')}</div>`:''}${L(r.btnText)?`<a class="btn" href="${esc(link)}"${/^https?:/.test(link)?' target="_blank" rel="noopener"':''}>${H(r.btnText)}</a>`:''}</div>`;
+ if(r.aboutImg){const im=box.querySelector('img');im.style.cursor='zoom-in';im.onclick=()=>openLb({imgs:[r.aboutImg],name:r.name})}
+}
 function setupRooms(s){
  const tabs=$('roomTabs'),locsEl=$('locs'),planView=$('planView'),rooms=V(s.rooms).map(r=>Object.assign({},r,{locs:V(r.locs)}));
  const list=(s.showPlan?[{plan:true,name:s.planTab}]:[]).concat(rooms);
+ const glass=el('i','tab-glass');glass.setAttribute('aria-hidden','true');tabs.appendChild(glass);tabs.classList.add('has-glass');
  list.forEach((r,i)=>{const b=el('button',null,L(r.name));b.type='button';b.onclick=()=>pick(i);tabs.appendChild(b)});
+ const btns=()=>[...tabs.querySelectorAll('button')];let cur=-1;
+ /* the glass drop under the chosen tab; it follows the tab when fonts load or the screen turns */
+ const place=()=>{const b=btns()[cur];if(!b)return;glass.style.width=b.offsetWidth+'px';glass.style.transform=`translateX(${b.offsetLeft-glass.offsetLeft}px)`};
+ if('ResizeObserver' in window){const ro=new ResizeObserver(()=>{glass.style.transition='none';place();void glass.offsetWidth;glass.style.transition=''});ro.observe(tabs);observers.push(ro)}
  locsEl.classList.toggle('inset-right',s.insetSide==='right');locsEl.style.setProperty('--iw',{s:'16%',m:'22%',l:'30%'}[s.insetSize]||'22%');
  function pick(i){
   const r=list[i];if(!r)return;
-  [...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  const prev=cur;cur=i;btns().forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  if(prev<0){glass.style.transition='none';place();void glass.offsetWidth;glass.style.transition=''}
+  else if(prev!==i){place();glass.classList.remove('go');void glass.offsetWidth;glass.classList.add('go');
+   const body=$('roomBody');body.style.setProperty('--dir',(i>prev?1:-1)*(document.documentElement.dir==='rtl'?-1:1));body.classList.remove('swap');void body.offsetWidth;body.classList.add('swap');
+   /* bring the tab to the middle of the bar on narrow screens (works right to left too) */
+   if(tabs.scrollWidth>tabs.clientWidth){const b=btns()[i],tr=tabs.getBoundingClientRect(),br=b.getBoundingClientRect();tabs.scrollBy({left:(br.left+br.width/2)-(tr.left+tr.width/2),behavior:'smooth'})}}
   $('roomTitle').textContent=L(r.name);locsEl.innerHTML='';
-  planView.hidden=!r.plan;locsEl.hidden=!!r.plan;
-  $('roomCount').textContent=r.plan?'':(r.locs.length===1?u('oneLoc'):u('nLoc',r.locs.length));
+  planView.hidden=!r.plan;locsEl.hidden=!!r.plan||!(r.locs||[]).length;
+  $('roomCount').textContent=r.plan||!r.locs.length?'':(r.locs.length===1?u('oneLoc'):u('nLoc',r.locs.length));
+  roomInfo(r);
   if(r.plan)return;
   r.locs.forEach(l=>{
    const b=el('button','loc');b.type='button';b.setAttribute('aria-label',u('photos')+' '+L(l.name));
