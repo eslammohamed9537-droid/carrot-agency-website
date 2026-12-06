@@ -313,15 +313,23 @@ button.work,a.work{cursor:pointer}
 .vcard .who b{display:block;font-size:14.5px}
 .vcard .who small{color:var(--muted);font-size:12.5px}
 .vcard .dur{position:absolute;top:12px;right:12px;z-index:2;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.vm{position:fixed;inset:0;z-index:70;background:rgba(5,7,6,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.vm-box{width:min(380px,100%);aspect-ratio:9/16;max-height:86vh;border-radius:calc(26px*var(--rk));overflow:hidden;position:relative;background:#111}
-.vm-box.wide{width:min(960px,100%);aspect-ratio:16/9;max-height:80vh}
+.vm{position:fixed;inset:0;z-index:70;touch-action:none;background:rgba(5,7,6,calc(.88 * var(--vmo,1)));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+/* the video sits on a card: close button and a grab bar on top of the video, drag it down to close */
+.vm-card{position:relative;width:min(380px,100%,calc(86vh * 9 / 16));aspect-ratio:9/16;border-radius:calc(26px*var(--rk));box-shadow:0 30px 80px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08);will-change:transform}
+.vm-card.wide{width:min(960px,100%,calc(80vh * 16 / 9));aspect-ratio:16/9}
+.vm-box{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:#111}
+.vm-card::after{content:"";position:absolute;inset:0 0 auto;height:84px;border-radius:inherit;border-end-start-radius:0;border-end-end-radius:0;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none;z-index:1;transition:opacity .3s}
+.vm-bar{position:absolute;top:0;left:0;right:64px;height:64px;z-index:2;cursor:grab;touch-action:none}
+.vm-bar:active{cursor:grabbing}
+.vm-grip{position:absolute;top:9px;left:calc((100% + 64px) / 2);translate:-50% 0;width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.vm-card.wide .vm-grip{display:none}
 .vm-box video{width:100%;height:100%;object-fit:cover;display:block}
 .vm-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .vm-box .soon{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:24px;text-align:center}
 .vm-box .soon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
 .vm-box .soon p{position:relative;padding:12px 18px;border-radius:calc(18px*var(--rk))}
-.vm #vm-close{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:calc(16px + env(safe-area-inset-left,0px));width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;color:var(--ink);font-size:22px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px var(--glass-edge)}
+.vm #vm-close{position:absolute;top:12px;left:12px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
+.vm #vm-close:active{transform:scale(.88)}
 
 /* social */
 .social{display:flex;flex-wrap:wrap;gap:8px}
@@ -635,8 +643,7 @@ footer .flinks{display:flex;flex-wrap:wrap;gap:6px 16px}footer .flinks a{color:v
 <div class="pop" id="popup" hidden role="dialog" aria-modal="true" aria-labelledby="popTitle"><div class="pop-box" id="popBox"></div></div>
 
 <div class="vm" id="vm" hidden role="dialog" aria-modal="true">
-  <button type="button" id="vm-close">×</button>
-  <div class="vm-box" id="vmBox"></div>
+  <div class="vm-card" id="vmCard"><div class="vm-box" id="vmBox"></div><div class="vm-bar" id="vmBar"><i class="vm-grip"></i></div><button type="button" id="vm-close">×</button></div>
 </div>
 
 <script src="ui.js"></script>
@@ -1089,18 +1096,49 @@ let tx=null;
 lb.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
 lb.addEventListener('touchend',e=>{if(tx===null||lbSet.length<2)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>50)lbShow(lbI+((dx>0)===rtl()?1:-1))});
 
-const vm=$('vm'),vmBox=$('vmBox');let vmFrom=null;
+const vm=$('vm'),vmBox=$('vmBox'),vmCard=$('vmCard');let vmFrom=null,vmSrc=null,vmClosing=false,vmTap=null,vmTapAt=0;
+/* Safari does not focus tapped buttons, so remember what was tapped: the video grows out of it and shrinks back into it */
+addEventListener('pointerdown',e=>{if(vm.hidden){vmTap=e.target.closest&&e.target.closest('button,a');vmTapAt=performance.now()}},true);
+const vmCalm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vmToSrc(){/* the transform that puts the card over the thumbnail it came from (null when that is off screen) */
+ if(!vmSrc||!vmSrc.isConnected)return null;const b=vmSrc.getBoundingClientRect();if(!b.width||b.bottom<0||b.top>innerHeight)return null;
+ const keep=vmCard.style.transform;vmCard.style.transform='none';const a=vmCard.getBoundingClientRect();vmCard.style.transform=keep;/* measured where it rests, not where a drag left it */
+ return 'translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) scale('+Math.max(b.width/a.width,b.height/a.height,.15)+')'}
 function openVm(v){
- vmBox.innerHTML='';vmBox.classList.toggle('wide',!!v.wide);
+ vmBox.innerHTML='';vmCard.classList.toggle('wide',!!v.wide);vmCard.getAnimations().forEach(a=>a.cancel());vm.getAnimations().forEach(a=>a.cancel());vmClosing=false;vmCard.style.transform='';vm.style.removeProperty('--vmo');
  const o=vidOf(v.video);
  if(o&&o.link){window.open(o.link,'_blank','noopener');return}
  if(o&&o.file){const vd=el('video');vd.src=o.file;vd.controls=true;vd.playsInline=true;if(v.poster)vd.poster=v.poster;vmBox.appendChild(vd);vd.play().catch(()=>{})}
  else if(o&&o.embed){const f=el('iframe');f.src=o.embed;f.allow=FRAME_ALLOW;f.allowFullscreen=true;f.title=u('vmLabel');vmBox.appendChild(f)}
  else{const d=el('div','soon');const im=el('img');im.src=v.poster;im.alt='';d.appendChild(im);if(v.soon)d.appendChild(el('p','glass',v.soon));vmBox.appendChild(d)}
- vmFrom=document.activeElement;vm.hidden=false;document.body.style.overflow='hidden';$('vm-close').focus();
+ vmFrom=document.activeElement;vmSrc=vmTap&&vmTap.isConnected&&performance.now()-vmTapAt<2000?vmTap:vmFrom;vm.hidden=false;document.body.style.overflow='hidden';$('vm-close').focus({preventScroll:true});
+ if(vmCalm())return;
+ const from=vmToSrc();
+ vmCard.animate(from?[{transform:from,opacity:.6,filter:'blur(4px)'},{transform:'none',opacity:1,filter:'blur(0)'}]:[{transform:'translateY(60px) scale(.88)',opacity:0,filter:'blur(8px)'},{transform:'none',opacity:1,filter:'blur(0)'}],{duration:520,easing:'cubic-bezier(.22,1.18,.36,1)'});
+ vm.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
 }
-function closeVm(){vm.hidden=true;vmBox.innerHTML='';document.body.style.overflow='';if(vmFrom)vmFrom.focus()}
-$('vm-close').onclick=closeVm;vm.onclick=e=>{if(e.target===vm)closeVm()};
+function closeVm(down){
+ if(vm.hidden||vmClosing)return;vmClosing=true;
+ const done=()=>{vm.hidden=true;vmBox.innerHTML='';vmCard.style.transform='';vm.style.removeProperty('--vmo');vmCard.getAnimations().forEach(a=>a.cancel());vm.getAnimations().forEach(a=>a.cancel());vmClosing=false;document.body.style.overflow='';if(vmFrom&&vmFrom.focus)vmFrom.focus({preventScroll:true})};
+ if(vmCalm()){done();return}
+ const now=vmCard.style.transform||'none',to=down===true?null:vmToSrc();
+ const a=vmCard.animate(to?[{transform:now,opacity:1},{transform:to,opacity:.2}]:[{transform:now,opacity:1},{transform:'translateY('+Math.round(innerHeight*.9)+'px) scale(.8)',opacity:0}],{duration:to?380:340,easing:to?'cubic-bezier(.4,0,.2,1)':'cubic-bezier(.5,0,.75,0)',fill:'forwards'});
+ vm.animate([{opacity:1},{opacity:0}],{duration:340,easing:'ease-in',fill:'forwards'});
+ a.onfinish=done;
+}
+/* drag the video down to close it: from the grab bar over a video player, or anywhere for the rest */
+let vmDrag=null,vmDragged=false;
+vm.addEventListener('pointerdown',e=>{if(vmClosing||e.button>0||e.target.closest('#vm-close'))return;vmDrag={x:e.clientX,y:e.clientY,on:false,d:0,v:0,t:performance.now()}});
+vm.addEventListener('pointermove',e=>{if(!vmDrag)return;const dx=e.clientX-vmDrag.x,dy=e.clientY-vmDrag.y;
+ if(!vmDrag.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;if(dy<=0||Math.abs(dx)>Math.abs(dy)){vmDrag=null;return}vmDrag.on=true;try{vm.setPointerCapture(e.pointerId)}catch(_){}}
+ const t=performance.now(),d=Math.max(0,dy);vmDrag.v=(d-vmDrag.d)/Math.max(t-vmDrag.t,1);vmDrag.d=d;vmDrag.t=t;
+ const s=1-Math.min(d/1600,.18);vmCard.style.transform='translateY('+d+'px) scale('+s+')';vm.style.setProperty('--vmo',String(1-Math.min(d/450,.85)))});
+const vmDrop=()=>{if(!vmDrag)return;const g=vmDrag;vmDrag=null;if(!g.on)return;vmDragged=true;setTimeout(()=>vmDragged=false,50);
+ if(g.d>110||g.v>.55){closeVm(true);return}
+ const from=vmCard.style.transform;vmCard.style.transform='';vm.style.removeProperty('--vmo');
+ vmCard.animate([{transform:from},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,1.4,.4,1)'})};
+vm.addEventListener('pointerup',vmDrop);vm.addEventListener('pointercancel',vmDrop);
+$('vm-close').onclick=()=>closeVm();vm.onclick=e=>{if(e.target===vm&&!vmDragged)closeVm()};
 addEventListener('keydown',e=>{if(!vm.hidden&&e.key==='Escape')closeVm()});
 /* keep Tab inside an open popup so keyboard users do not get lost behind it */
 function trap(e,box){const f=[...box.querySelectorAll('button,a[href],iframe,video[controls],input,select,textarea')].filter(x=>!x.hidden&&x.getClientRects().length);if(!f.length)return;
