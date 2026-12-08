@@ -956,7 +956,7 @@ function drawSide(){
  };
  if(can('bookings'))row('bookings',false);if(!CLOUD||(me&&me.role==='owner'))row('team',false);
  const hh=document.createElement('h2');hh.textContent='الموقع';s.appendChild(hh);
- if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('popup',false);if(can('site'))row('agencies',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
+ if(can('design'))row('theme',false);if(can('site'))row('announce',false);if(can('site'))row('popup',false);if(can('agencies'))row('agencies',false);if(can('site'))row('site',false);if(can('site'))row('ui',false);
  const h=document.createElement('h2');h.textContent='أقسام الصفحة بالترتيب';s.appendChild(h);
  C.order.forEach(id=>{if(C.sections[id])row(id,true)});
  if(CLOUD&&me)setTimeout(badge);
@@ -1042,7 +1042,7 @@ function drawEdit(){
  $('app').classList.remove('show-side');$('app').classList.toggle('wide',current==='bookings'||current==='team');
  if(current==='bookings'){drawBookings();return}
  if(current==='team'){drawTeam();return}
- const allowed=current==='site'||current==='agencies'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
+ const allowed=current==='agencies'?can('agencies'):current==='site'||current==='announce'||current==='popup'||current==='ui'?can('site'):current==='theme'?can('design'):can('section',current);
  if(!allowed){const e=$('edit');e.innerHTML='';const h=document.createElement('h2');h.textContent=nameOf(current);const b=document.createElement('div');b.className='banner';b.textContent='مش عندك صلاحية تعدّل القسم ده. لو محتاجها، اطلبها من صاحب الموقع.';e.append(h,b);return}
  setFrame(current==='agencies');
  const obj=objOf(current),type=typeOf(current);
@@ -1527,7 +1527,7 @@ function jumpTo(panel,path,lang){
 }
 /* the small toolbar on each part of the agencies page in the preview */
 addEventListener('message',e=>{
- if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-ag'||!can('site'))return;
+ if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-ag'||!can('agencies'))return;
  const {act,id}=e.data,b=agObj().blocks.find(x=>x.id===id);
  if(act==='edit'){agGo(id==='head'||id==='foot'?'main':id,id);return}if(!b)return;
  if(act==='up'||act==='down')agMove(id,act==='up'?-1:1);
@@ -1536,7 +1536,7 @@ addEventListener('message',e=>{
 addEventListener('message',e=>{
  if(e.source!==$('frame').contentWindow||!e.data||e.data.type!=='carrot-pick')return;
  const d=e.data;let panel=d.id,path=null;
- if(panel==='agencies'){if(!can('site'))return;if(d.key){jumpTo('agencies','agencies.'+d.key,d.lang);return}path=findPath(agObj(),'agencies',d.text,d.src,d.lang);if(path){jumpTo('agencies',path,d.lang);return}const t=d.block&&agTabs().find(x=>x.id===d.block);if(t&&(!d.text||d.block!=='contact')){agTab=t.id;drawSide();drawEdit();return}panel='site'}
+ if(panel==='agencies'){if(!can('agencies'))return;if(d.key){jumpTo('agencies','agencies.'+d.key,d.lang);return}path=findPath(agObj(),'agencies',d.text,d.src,d.lang);if(path){jumpTo('agencies',path,d.lang);return}const t=d.block&&agTabs().find(x=>x.id===d.block);if(t&&(!d.text||d.block!=='contact')){agTab=t.id;drawSide();drawEdit();return}panel='site'}
  if(panel&&panel!=='site'&&C.sections[panel])path=findPath(C.sections[panel],panel,d.text,d.src,d.lang);
  if(!path&&(d.text||d.src)){const sp=findPath(C.site,'site',d.text,d.src,d.lang);if(sp&&(panel==='site'||can('site'))){panel='site';path=sp}}
  /* a fixed word nobody changed yet: find it among the defaults */
@@ -1552,7 +1552,7 @@ $('findIn').oninput=()=>{clearTimeout(findT);findT=setTimeout(runFind,150)};
 $('findIn').onkeydown=e=>{if(e.key==='Escape'){$('findIn').value='';runFind()}if(e.key==='ArrowDown'){const b=$('findOut').querySelector('button');if(b){e.preventDefault();b.focus()}}};
 function runFind(){
  const q=norm($('findIn').value).toLowerCase(),out=$('findOut');out.innerHTML='';out.hidden=q.length<2;if(out.hidden)return;
- const hits=[];const look=(obj,panel)=>walkContent(obj,panel,(v,p,lg)=>{if(hits.length<40&&String(v).toLowerCase().includes(q))hits.push({panel,p,v:String(v),lg})});
+ const hits=[];const look=(obj,panel)=>walkContent(obj,panel,(v,p,lg)=>{if(hits.length<40&&String(v).toLowerCase().includes(q)&&(can('agencies')||!/^(site\.)?agencies\b/.test(p)))hits.push({panel,p,v:String(v),lg})});
  if(can('site'))look(C.site,'site');if(can('site')&&C.ui)look(C.ui,'ui');C.order.forEach(id=>{if(C.sections[id]&&can('section',id))look(C.sections[id],id)});
  if(!hits.length){out.innerHTML='<div class="none">مفيش حاجة فيها الكلمة دي</div>';return}
  hits.forEach(h=>{const b=document.createElement('button');b.type='button';
@@ -1588,7 +1588,7 @@ $('saveBtn').onclick=save;$('backupsBtn').onclick=showBackups;$('importBtn').onc
 if(!window.showDirectoryPicker){$('connectBtn').hidden=true}
 const _draw=drawEdit;drawEdit=function(){titleFns=[];_draw()};
 
-function firstAllowed(){if(can('site'))return 'site';if(can('design'))return 'theme';const s=C.order.find(id=>C.sections[id]&&can('section',id));if(s)return s;if(can('bookings'))return 'bookings';return 'site'}
+function firstAllowed(){if(can('site'))return 'site';if(can('agencies'))return 'agencies';if(can('design'))return 'theme';const s=C.order.find(id=>C.sections[id]&&can('section',id));if(s)return s;if(can('bookings'))return 'bookings';return 'site'}
 function boot(){
  lastSnap=JSON.stringify(C);current=firstAllowed();
  if(CLOUD){$('importBtn').hidden=!(me&&me.role==='owner');$('backupsBtn').hidden=!can('versions')}

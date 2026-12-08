@@ -124,6 +124,16 @@ test('interface words count as site data; extra code is owner-only', async () =>
   assert.equal((await siteUser.call('PUT', '/api/content', { content: c })).status, 200, 'site permission edits the words');
   c = await now(siteUser); c.site.bodyCode = '<script>evil()</script>';
   assert.equal((await siteUser.call('PUT', '/api/content', { content: c })).data.message, 'no_perm:owner_code', 'but not the code');
+  /* the agencies page has its own permission */
+  c = await now(siteUser); c.site.agencies = { ...(c.site.agencies || {}), title: { ar: 'إيجنسيز' } };
+  assert.equal((await siteUser.call('PUT', '/api/content', { content: c })).data.message, 'no_perm:agencies', 'site permission does not cover the agencies page');
+  const ag = await owner.call('POST', '/api/team/invites', { email: 'ag@test.local', perms: { agencies: true } });
+  assert.equal((await owner.call('GET', '/api/team')).data.invites.find(i => i.email === 'ag@test.local').perms.agencies, true, 'agencies kept as a permission');
+  const agUser = client(); await agUser.call('POST', '/api/auth/join', { token: ag.data.token, password: 'ag-pass-1234' });
+  c = await now(agUser); c.site.agencies = { ...(c.site.agencies || {}), title: { ar: 'إيجنسيز' } };
+  assert.equal((await agUser.call('PUT', '/api/content', { content: c })).status, 200, 'agencies permission edits the page');
+  c = await now(agUser); c.site.brand = 'Y';
+  assert.equal((await agUser.call('PUT', '/api/content', { content: c })).data.message, 'no_perm:site', 'but not the rest of the site data');
 });
 
 test('versions keep the previous content', async () => {

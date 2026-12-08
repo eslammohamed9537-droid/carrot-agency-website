@@ -3,10 +3,10 @@ import { isObj } from '../common/util';
 /* who is signed in, loaded fresh from the database on every request */
 export interface Me { id: string; email: string; role: 'owner' | 'member'; perms: Perms }
 export interface Perms {
-  design?: boolean; site?: boolean; structure?: boolean; media?: boolean; versions?: boolean;
+  design?: boolean; site?: boolean; agencies?: boolean; structure?: boolean; media?: boolean; versions?: boolean;
   sections?: string[]; bookings?: 'none' | 'view' | 'manage'; bookings_delete?: boolean;
 }
-export type Need = 'design' | 'site' | 'structure' | 'media' | 'versions' | 'bookings_view' | 'bookings_manage' | 'bookings_delete' | 'owner';
+export type Need = 'design' | 'site' | 'agencies' | 'structure' | 'media' | 'versions' | 'bookings_view' | 'bookings_manage' | 'bookings_delete' | 'owner';
 
 /* owners pass every check; members only what their perms say */
 export function can(me: Me, need: Need, section?: string): boolean {
@@ -29,7 +29,7 @@ export function canSection(me: Me, id: string): boolean {
 /* keep only known keys with the right types, so nothing odd is stored */
 export function cleanPerms(v: unknown): Perms {
   const p = isObj(v) ? v : {}, out: Perms = {};
-  for (const k of ['design', 'site', 'structure', 'media', 'versions'] as const) if (p[k] === true) out[k] = true;
+  for (const k of ['design', 'site', 'agencies', 'structure', 'media', 'versions'] as const) if (p[k] === true) out[k] = true;
   if (Array.isArray(p.sections)) out.sections = [...new Set(p.sections.filter((x: unknown) => typeof x === 'string' && x.length <= 60))].slice(0, 100) as string[];
   else out.sections = [];
   out.bookings = ['view', 'manage'].includes(p.bookings) ? p.bookings : 'none';

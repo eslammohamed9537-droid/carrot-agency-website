@@ -11,7 +11,10 @@ export function deniedArea(me: Me, old: any, next: any): string | null {
   if (!same(old.theme, next.theme) && !can(me, 'design')) return 'design';
   /* extra code runs on every visitor's page, so only owners may change it */
   for (const k of ['headCode', 'bodyCode']) if (!same(old.site?.[k] ?? '', next.site?.[k] ?? '')) return 'owner_code';
-  if ((!same(old.site, next.site) || !same(old.ui ?? {}, next.ui ?? {})) && !can(me, 'site')) return 'site';
+  /* the agencies page (site.agencies) has its own permission, apart from the rest of the site data */
+  const noAg = (s: any) => { if (!isObj(s)) return s; const { agencies, ...r } = s; return r; };
+  if (!same(old.site?.agencies ?? null, next.site?.agencies ?? null) && !can(me, 'agencies')) return 'agencies';
+  if ((!same(noAg(old.site), noAg(next.site)) || !same(old.ui ?? {}, next.ui ?? {})) && !can(me, 'site')) return 'site';
 
   const rest = (c: any) => { const { theme, site, ui, order, sections, ...r } = c; return r; };
   const os = isObj(old.sections) ? old.sections : {}, ns = isObj(next.sections) ? next.sections : {};

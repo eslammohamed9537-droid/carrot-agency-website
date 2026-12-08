@@ -201,6 +201,10 @@ function mergeAllowed(remote) {
   const out = clone(remote); out.sections = out.sections || {};
   if (can('design')) out.theme = clone(C.theme);
   if (can('site')) { out.site = clone(C.site); out.ui = clone(C.ui || {}); }
+  /* the agencies page has its own permission */
+  out.site = out.site || {};
+  if (can('agencies')) { if (C.site.agencies) out.site.agencies = clone(C.site.agencies); else delete out.site.agencies; }
+  else { if (remote.site && remote.site.agencies) out.site.agencies = clone(remote.site.agencies); else delete out.site.agencies; }
   /* the extra code fields are the owner's only */
   if (out.site && remote.site) { out.site.headCode = remote.site.headCode; out.site.bodyCode = remote.site.bodyCode; }
   if (can('structure')) {
@@ -798,19 +802,20 @@ function can(p, arg) {
 }
 const PERM_DEFS = [
   ['design', 'التصميم والألوان', 'الألوان والخطوط وشكل الموقع'],
-  ['site', 'بيانات عامة', 'رقم الواتساب والعنوان واللينكات وجوجل والتتبع'],
+  ['site', 'بيانات عامة', 'رقم الواتساب والعنوان واللينكات وجوجل والتتبع، وشريط ونافذة العروض'],
+  ['agencies', 'صفحة الإيجنسيز', 'كلام وصور وفورم وأسعار صفحة الإيجنسيز، وإظهارها أو إخفاؤها'],
   ['structure', 'ترتيب الأقسام', 'يضيف ويمسح ويرتّب ويخفي أقسام'],
   ['media', 'الصور والفيديوهات', 'يرفع ويمسح ملفات'],
   ['versions', 'النسخ القديمة', 'يشوف النسخ القديمة ويرجّعها']
 ];
 const ROLE_PRESETS = {
-  manager: { n: 'مدير', d: 'كل حاجة ماعدا الفريق', perms: { design: true, site: true, structure: true, media: true, versions: true, sections: ['*'], bookings: 'manage', bookings_delete: true } },
+  manager: { n: 'مدير', d: 'كل حاجة ماعدا الفريق', perms: { design: true, site: true, agencies: true, structure: true, media: true, versions: true, sections: ['*'], bookings: 'manage', bookings_delete: true } },
   content: { n: 'محرر محتوى', d: 'كلام وصور كل الأقسام', perms: { sections: ['*'], media: true, versions: true, bookings: 'none' } },
   designer: { n: 'مصمم', d: 'التصميم والصور', perms: { design: true, media: true, sections: [], bookings: 'none' } },
   desk: { n: 'مسؤول حجوزات', d: 'يدير طلبات الحجز', perms: { sections: [], bookings: 'manage' } },
   viewer: { n: 'متابع حجوزات', d: 'يشوف الطلبات بس', perms: { sections: [], bookings: 'view' } }
 };
-const NO_PERM = { design: 'التصميم', site: 'البيانات العامة', structure: 'ترتيب الأقسام وإضافتها وإخفاؤها', media: 'الصور والفيديوهات', versions: 'النسخ القديمة', owner: 'الفريق', bookings_view: 'الحجوزات', bookings_manage: 'تغيير حالة الحجوزات', bookings_delete: 'مسح الحجوزات', first_publish: 'النشر أول مرة (صاحب الموقع بس)', owner_code: 'الأكواد الإضافية (صاحب الموقع بس)' };
+const NO_PERM = { design: 'التصميم', site: 'البيانات العامة', agencies: 'صفحة الإيجنسيز', structure: 'ترتيب الأقسام وإضافتها وإخفاؤها', media: 'الصور والفيديوهات', versions: 'النسخ القديمة', owner: 'الفريق', bookings_view: 'الحجوزات', bookings_manage: 'تغيير حالة الحجوزات', bookings_delete: 'مسح الحجوزات', first_publish: 'النشر أول مرة (صاحب الموقع بس)', owner_code: 'الأكواد الإضافية (صاحب الموقع بس)' };
 function permError(msg) {
   const m = /no_perm:(\w+)(?::(.+))?/.exec(msg || ''); if (!m) return null;
   if (m[1] === 'section') return 'مش عندك صلاحية تعدّل قسم "' + (C.sections[m[2]] ? nameOf(m[2]) : m[2]) + '".';
