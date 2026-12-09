@@ -150,7 +150,42 @@ cd /opt/carrot && git pull && docker compose up -d --build
   gunzip -c backups/carrot-2026-12-01.sql.gz | docker compose exec -T db psql -U carrot carrot
   ```
 
-## لو حاجة مش شغالة
+## نسخة بره السيرفر (Google Drive)
+النسخ اللي فوق موجودة على نفس السيرفر، فلو السيرفر نفسه باظ هتروح معاه. الخطوات دي بتخلي السيرفر يبعت كل يوم نسخة من قاعدة البيانات **وكل الصور والفيديوهات** لـ Google Drive. بتتعمل مرة واحدة بس.
+
+1. على اللابتوب (الماك)، نزّل rclone واعمل تسجيل دخول لجوجل درايف:
+   ```bash
+   brew install rclone
+   rclone authorize "drive"
+   ```
+   هيفتح المتصفح، ادخل بحساب جوجل اللي عايز النسخ تتحفظ فيه، ووافق. هيطبع في الترمنال كود طويل بيبدأ بـ `{"access_token"`. انسخه كله (ده سر، متبعتهوش لحد).
+2. على السيرفر:
+   ```bash
+   cd /opt/carrot
+   docker run --rm -it -v /opt/carrot/rclone:/config/rclone rclone/rclone:1.68.2 config
+   ```
+   جاوب كده: `n` (remote جديد) ← الاسم `gdrive` ← نوع التخزين اكتب `drive` ← client_id وclient_secret سيبهم فاضيين (Enter) ← scope اختار `1` ← service_account_file فاضي ← Edit advanced config: `n` ← Use web browser: **`n`** ← الصق الكود اللي نسخته من خطوة 1 ← Shared Drive: `n` ← `y` ← `q`.
+3. زوّد السطرين دول في `/opt/carrot/.env`:
+   ```
+   COMPOSE_PROFILES=offsite
+   OFFSITE_REMOTE=gdrive:carrot-backups
+   ```
+4. شغّله:
+   ```bash
+   docker compose up -d
+   ```
+   بعد ربع ساعة هيعمل أول نسخة في فولدر `carrot-backups` في الدرايف (`database` و`media`)، وبعدها كل يوم. في الداشبورد ← **الفريق** ← **النسخ الاحتياطي** هتلاقي «✅ نسخة بره السيرفر شغالة» وإمتى آخر واحدة. لو بقت ⚠️، ربط جوجل غالباً اتلغى: كرر خطوة 1 و2.
+
+- الصور والفيديوهات في الدرايف **بتتزاد بس**: لو حد مسح صورة بالغلط من الداشبورد، بتفضل في الدرايف. نسخ قاعدة البيانات الأقدم من 60 يوم بتتمسح من الدرايف.
+- رجوع الصور والفيديوهات من الدرايف على سيرفر جديد (اسم الـ volume بيظهر بـ `docker volume ls`، غالباً `carrot_media`):
+  ```bash
+  docker run --rm -v /opt/carrot/rclone:/config/rclone -v carrot_media:/media rclone/rclone:1.68.2 copy gdrive:carrot-backups/media /media
+  ```
+- من غير الخطوات دي كمان، تقدر تنزّل نسخة قاعدة البيانات بضغطة من الداشبورد: **الفريق** ← **النسخ الاحتياطي** (لصاحب الموقع بس).
+
+## لو الموقع وقع
+GitHub بيفتح الموقع كل 10 دقايق (`.github/workflows/uptime.yml`): الصفحة، والـ API مع قاعدة البيانات، والداشبورد. لو حاجة منهم مردتش 3 مرات ورا بعض، هيجيلك **إيميل من GitHub**، وإشعار على الموبايل لو عندك تطبيق GitHub. لو مفيش commits لمدة 60 يوم، GitHub بيوقف الفحص ده، وفي تاب **Actions** هتلاقي زرار يرجّعه.
+
 ```bash
 docker compose logs -f api
 docker compose logs -f caddy

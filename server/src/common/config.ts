@@ -18,6 +18,10 @@ export const CONFIG = {
   /* "false" only for plain http while testing locally */
   secureCookies: env('COOKIE_SECURE', 'true') !== 'false',
   sessionDays: 7,
+  /* the daily database copies (docker-compose "backup" service), offered to owners for download */
+  backupDir: path.resolve(env('BACKUP_DIR', path.join(__dirname, '..', '..', 'backups'))),
+  /* where the "offsite" service copies them, e.g. "gdrive:carrot-backups"; only shown in the dashboard */
+  offsite: env('OFFSITE_REMOTE', ''),
   /* upload size cap in MB; 0 (the default) means no limit */
   maxUploadMb: Math.max(0, +env('MAX_UPLOAD_MB', '0') || 0),
 };

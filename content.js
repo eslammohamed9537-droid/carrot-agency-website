@@ -1805,7 +1805,7 @@ window.CONTENT = {
    }
   },
   "booking-1": {
-   "nav": false,
+   "nav": true,
    "text": {
     "ar": "املا البيانات وهنكلمك نأكد الميعاد.",
     "en": "Fill in your details and we will call you to confirm."

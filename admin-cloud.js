@@ -421,6 +421,12 @@ const lastNote = b => (b.log || []).filter(x => x.t === 'note').slice(-1)[0];
 const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const btn = (txt, fn, cls = 'b sm') => { const b = h('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
 
+/* money: the agreed price and the deposit, in pounds */
+const egp = n => n == null ? '' : Number(n).toLocaleString('ar-EG') + ' ج';
+const restOf = b => b.price == null ? null : Math.max(0, b.price - (b.deposit || 0));
+const ymd = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const isYmd = v => /^\d{4}-\d\d-\d\d$/.test(v || '');
+
 /* one change to one request */
 async function patchBooking(b, v, msg) {
   try { putBooking(await api('PATCH', '/bookings/' + b.id, v)); badge(); if (msg) toast(msg); drawBookings(); return true; }
@@ -484,7 +490,7 @@ function drawBoard(list, manage) {
 function boardTile(b) {
   const r = h('div', 'bk-tile'); r.tabIndex = 0; r.dataset.id = b.id; r.setAttribute('role', 'button');
   r.innerHTML = `<b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><small>${esc([b.service, b.location].filter(Boolean).join(' · ') || b.phone)}</small>
-    <span class="l3">${followPill(b)}${b.preferred_date ? `<em>📅 ${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' '))}</em>` : ''}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}</span>
+    <span class="l3">${followPill(b)}${b.preferred_date ? `<em>📅 ${esc([b.preferred_date, b.preferred_time].filter(Boolean).join(' '))}</em>` : ''}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}${b.price != null ? `<em>💰 ${esc(egp(b.price))}</em>` : ''}</span>
     ${b.status === 'cancelled' && b.lost_reason ? `<span class="lost">✕ ${esc(b.lost_reason)}</span>` : ''}<span class="l5"><em>${esc(chName(chOf(b)))}${isAd(b) ? ' · إعلان' : ''}</em><time>${esc(ago(b.created_at))}</time></span>`;
   const open = () => { bookingOpen = b.id; drawBookings(); $('edit').scrollTop = 0; };
   r.onclick = () => { if (Date.now() - boardDraggedAt > 400) open(); };
@@ -529,6 +535,47 @@ function boardTile(b) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && d) end(false); });
 })();
 
+/* calendar: requests on the day they want to shoot (preferred_date), a month at a time */
+let calMonth = null, calCancelled = false;
+function drawCalendar(list, manage) {
+  const now = new Date(), m = calMonth || new Date(now.getFullYear(), now.getMonth(), 1), wrap = h('div', 'bk-cal');
+  const go = d => { calMonth = d; drawBookings(); };
+  const head = h('div', 'cal-head');
+  head.append(btn('‹', () => go(new Date(m.getFullYear(), m.getMonth() - 1, 1)), 'b sm'), h('b', '', m.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })), btn('›', () => go(new Date(m.getFullYear(), m.getMonth() + 1, 1)), 'b sm'), btn('الشهر ده', () => go(null), 'b sm'));
+  const cc = h('label', 'chk'), ci = h('input'); ci.type = 'checkbox'; ci.checked = calCancelled; ci.onchange = () => { calCancelled = ci.checked; drawBookings(); }; cc.append(ci, document.createTextNode(' ورّي الملغيين')); head.append(cc);
+  wrap.append(head);
+  const key = ymd(m).slice(0, 7), inMonth = list.filter(b => isYmd(b.preferred_date) && b.preferred_date.startsWith(key) && (calCancelled || b.status !== 'cancelled'));
+  const won = inMonth.filter(b => ['confirmed', 'done'].includes(b.status)), sum = k => won.reduce((t, b) => t + (b[k] || 0), 0);
+  const sumRest = won.reduce((t, b) => t + (restOf(b) || 0), 0);
+  wrap.append(h('p', 'cal-sum', `${inMonth.length} طلب في الشهر ده · ${won.length} مؤكد أو خلص` + (sum('price') ? ` · المتفق عليه ${egp(sum('price'))} · العربون ${egp(sum('deposit'))} · الباقي ${egp(sumRest)}` : '')));
+  const grid = h('div', 'cal-grid');
+  ['السبت', 'الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة'].forEach(d => grid.append(h('div', 'cal-dn', d)));
+  const first = (m.getDay() + 1) % 7, days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), today = ymd(now);
+  for (let i = 0; i < first; i++) grid.append(h('div', 'cal-day off'));
+  for (let d = 1; d <= days; d++) {
+    const ds = ymd(new Date(m.getFullYear(), m.getMonth(), d)), cell = h('div', 'cal-day' + (ds === today ? ' today' : '') + (ds < today ? ' past' : ''));
+    const items = inMonth.filter(b => b.preferred_date === ds).sort((a, b) => String(a.preferred_time || '').localeCompare(String(b.preferred_time || '')));
+    const top = h('div', 'cal-n'); top.append(h('span', '', String(d)));
+    if (manage && ds >= today) { const add = btn('+', () => bookingForm(null, { preferred_date: ds }), 'cal-add'); add.setAttribute('aria-label', 'ضيف عميل يوم ' + d); top.append(add); }
+    cell.append(top);
+    items.forEach(b => {
+      const st = STATUS.find(x => x[0] === b.status) || STATUS[0], t = btn('', () => { bookingOpen = b.id; drawBookings(); $('edit').scrollTop = 0; }, 'cal-item');
+      t.style.setProperty('--c', st[2]); t.title = `${b.name} · ${st[1]}`;
+      t.innerHTML = `${b.preferred_time ? `<i>${esc(b.preferred_time)}</i>` : ''}<b>${esc(b.name)}</b><small>${esc([b.location, st[1]].filter(Boolean).join(' · '))}</small>`;
+      cell.append(t);
+    });
+    grid.append(cell);
+  }
+  wrap.append(grid);
+  const noDay = list.filter(b => !isYmd(b.preferred_date) && !['cancelled', 'done'].includes(b.status));
+  if (noDay.length) {
+    const d = h('details', 'cal-noday'); d.innerHTML = `<summary>${noDay.length} طلب لسه من غير يوم تصوير</summary>`;
+    noDay.slice(0, 60).forEach(b => d.append(btn(`${b.name} · ${statusName(b.status)}${b.preferred_date ? ' · ' + b.preferred_date : ''}`, () => { bookingOpen = b.id; drawBookings(); }, 'bk-other')));
+    wrap.append(d);
+  }
+  return wrap;
+}
+
 /* where clients came from and why requests were lost, for a chosen period */
 function bookingReport() {
   const m = modal('العملاء جايين منين، وليه بيتلغوا'), body = h('div', 'body bk-rep'); m.box.append(body);
@@ -541,6 +588,7 @@ function bookingReport() {
     const reasons = new Map(); all.filter(lost).forEach(b => { const k = b.lost_reason || 'من غير سبب'; reasons.set(k, (reasons.get(k) || 0) + 1); });
     const rs = [...reasons].sort((a, b) => b[1] - a[1]), top = rs.length ? rs[0][1] : 1;
     body.innerHTML = `<div class="bk-chips" id="repDays"></div><p class="bk-none">${all.length} طلب في الفترة دي: ${all.filter(won).length} اتأكدوا، ${all.filter(lost).length} اتلغوا.</p>`
+      + (all.some(b => b.price != null) ? `<p class="bk-none">💰 المتفق عليه في المؤكدين: <b>${egp(all.filter(won).reduce((t, b) => t + (b.price || 0), 0))}</b> · العربون اللي اتدفع: <b>${egp(all.filter(won).reduce((t, b) => t + (b.deposit || 0), 0))}</b></p>` : '')
       + table('جايين منين', group(b => chName(chOf(b)) + (isAd(b) ? ' · إعلان' : '')))
       + table('الحملات (من لينكات الإعلانات)', group(b => b.came_from && b.came_from.utm_campaign))
       + `<h4>أسباب الإلغاء</h4>` + (rs.length ? `<div class="bars">${rs.map(([k, n]) => `<div><span>${esc(k)}</span><i><u style="width:${Math.max(4, n * 100 / top)}%"></u></i><b>${n}</b></div>`).join('')}</div>` : '<p class="bk-none">مفيش طلبات اتلغت في الفترة دي.</p>')
@@ -565,7 +613,7 @@ function drawBookings() {
   const top = h('div', 'bk-top'); top.append(h('h2', '', 'الحجوزات والعملاء'));
   if (manage) top.append(btn('+ ضيف عميل', () => bookingForm(), 'b main'));
   const vw = h('div', 'bk-view'); vw.setAttribute('role', 'group'); vw.setAttribute('aria-label', 'طريقة العرض');
-  [['list', '☰ قايمة'], ['board', '▥ أعمدة']].forEach(([k, t]) => { const c = btn(t, () => { bookingView = k; bookingOpen = null; try { localStorage.setItem('carrot_bk_view', k); } catch (x) {} drawBookings(); }, 'b sm'); c.setAttribute('aria-pressed', String(bookingView === k)); vw.append(c); });
+  [['list', '☰ قايمة'], ['board', '▥ أعمدة'], ['cal', '📅 كالندر']].forEach(([k, t]) => { const c = btn(t, () => { bookingView = k; bookingOpen = null; try { localStorage.setItem('carrot_bk_view', k); } catch (x) {} drawBookings(); }, 'b sm'); c.setAttribute('aria-pressed', String(bookingView === k)); vw.append(c); });
   top.append(vw, btn('📊 تقرير', bookingReport));
   top.append(btn('تنزيل Excel (CSV)', exportCsv));
   const pb = pushButton(); if (pb) top.append(pb);
@@ -577,14 +625,14 @@ function drawBookings() {
     const c = btn('', () => { bookingFilter = k; drawBookings(); }, 'bk-card' + (k === 'due' && base.some(isDue) ? ' hot' : '')); c.setAttribute('aria-pressed', String(bookingFilter === k));
     c.innerHTML = `<b>${count(k)}</b><span>${t}</span><small>${esc(s)}</small>`; cards.append(c);
   });
-  if (bookingView !== 'board') e.append(cards);
+  if (bookingView === 'list') e.append(cards);
 
   const tools = h('div', 'bk-tools');
   const pick = (id, label, opts, val, fn) => { const s = h('select'); s.id = id; s.setAttribute('aria-label', label); opts.forEach(([v, t]) => s.add(new Option(t, v))); s.value = val; s.onchange = () => { fn(s.value); drawBookings(); }; tools.append(s); };
   const q = h('input'); q.type = 'search'; q.id = 'bkQ'; q.placeholder = 'دوّر بالاسم أو الرقم أو في الملحوظات'; q.value = bookingSearch;
   q.oninput = () => { bookingSearch = q.value; clearTimeout(drawBookings.t); drawBookings.t = setTimeout(drawBookings, 220); };
   tools.append(q);
-  if (bookingView !== 'board') pick('bkS', 'الحالة', [['all', `كل الحالات (${base.length})`], ['due', `متابعة النهارده (${count('due')})`], ['next', `متابعات جاية (${count('next')})`], ...STATUS.map(s => [s[0], `${s[1]} (${count(s[0])})`])], bookingFilter, v => { bookingFilter = v; });
+  if (bookingView === 'list') pick('bkS', 'الحالة', [['all', `كل الحالات (${base.length})`], ['due', `متابعة النهارده (${count('due')})`], ['next', `متابعات جاية (${count('next')})`], ...STATUS.map(s => [s[0], `${s[1]} (${count(s[0])})`])], bookingFilter, v => { bookingFilter = v; });
   pick('bkK', 'النوع', [['all', 'حجوزات وإيجنسيز'], ['booking', 'حجوزات بس'], ['agency', 'إيجنسيز بس']], bookingKind, v => { bookingKind = v; });
   const chans = [...new Set(bookings.map(chOf))];
   if (chans.length > 1 || bookingFrom) pick('bkF', 'جه منين', [['', 'من كل مكان'], ...chans.map(c => [c, `${chName(c)} (${bookings.filter(b => chOf(b) === c).length})`])], bookingFrom, v => { bookingFrom = v; });
@@ -597,6 +645,13 @@ function drawBookings() {
   let list = base.filter(b => s ? hay(b).includes(s) || (sd && digits(b.phone).includes(sd)) : inFilter(b, bookingFilter));
   if (!s && ['due', 'next'].includes(bookingFilter)) list = list.sort((a, b) => new Date(a.follow_up_at) - new Date(b.follow_up_at));
   const open = bookings.find(b => b.id === bookingOpen) || null;
+  if (bookingView === 'cal') {
+    if (open) { const solo = h('div', 'bk-solo'); solo.append(bookingCard(open)); e.append(solo); }
+    else e.append(drawCalendar(base.filter(b => !s || hay(b).includes(s) || (sd && digits(b.phone).includes(sd))), manage));
+    e.scrollTop = y;
+    const f = keepId && $(keepId); if (f) { f.focus({ preventScroll: true }); if (sel) try { f.setSelectionRange(...sel); } catch (x) {} }
+    return;
+  }
   if (bookingView === 'board') {
     /* the columns are the statuses, so only the follow-up filters and the search narrow them */
     if (open) { const solo = h('div', 'bk-solo'); solo.append(bookingCard(open)); e.append(solo); }
@@ -613,7 +668,7 @@ function drawBookings() {
     r.style.setProperty('--c', st[2]); r.setAttribute('aria-current', String(b.id === bookingOpen));
     r.innerHTML = `<span class="l1"><b>${esc(b.name)}${isAgency(b) && b.extra?.['الإيجنسي'] ? ' · ' + esc(b.extra['الإيجنسي']) : ''}</b><time>${esc(ago(b.created_at))}</time></span>
       <span class="l2">${esc([b.service, b.location].filter(Boolean).join(' · ') || b.phone)}</span>
-      <span class="l3"><i class="pill" style="--c:${st[2]}">${esc(st[1])}</i>${followPill(b)}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}</span>
+      <span class="l3"><i class="pill" style="--c:${st[2]}">${esc(st[1])}</i>${followPill(b)}${b.assignee_email ? `<em>👤 ${esc(who(b.assignee_email))}</em>` : ''}${b.price != null ? `<em>💰 ${esc(egp(b.price))}</em>` : ''}</span>
       ${n ? `<span class="l4">📝 ${esc(n.text)}</span>` : ''}`;
     col.append(r);
   });
@@ -630,7 +685,7 @@ const inDays = (n, hour) => { const d = new Date(); d.setDate(d.getDate() + n); 
 const waText = b => { const a = 'أهلاً ' + b.name.split(' ')[0] + '، معاك ' + (C.site.brand || 'Carrot Production') + ' ', t = isAgency(b) ? 'طلب عضوية الاستوديو' : 'طلب الحجز بتاعك';
   return a + ({ no_answer: 'حاولنا نكلمك بخصوص ' + t + '، تحب نكلمك إمتى؟', waiting: 'بنتابع معاك بخصوص ' + t + '، وصلت لقرار؟', confirmed: 'بنأكد معاك الحجز' + (b.preferred_date ? ' يوم ' + [b.preferred_date, b.preferred_time].filter(Boolean).join(' ') : '') + '، مستنيينك', done: 'شكراً إنك صوّرت معانا، رأيك يهمنا' }[b.status] || 'بخصوص ' + t); };
 /* ready WhatsApp replies for the booking card. The owner can replace them in بيانات عامة (site.waReplies).
-   {name} {date} {time} {when} {service} {location} {brand} {address} {maps} {phone} are filled from the request. */
+   {name} {date} {time} {when} {service} {location} {brand} {address} {maps} {phone} {price} {deposit} {rest} are filled from the request. */
 const WA_REPLIES = [
   { title: 'أول رد', status: 'new', text: 'أهلاً {name} 👋\nمعاك {brand}، وصلنا طلبك ({service}).\nتحب نتكلم إمتى عشان نظبط التفاصيل؟' },
   { title: 'تأكيد الميعاد', status: 'confirmed', text: 'أهلاً {name}، حجزك اتأكد ✅\n📅 {when}\n📍 {location}\nالعنوان: {address}\n{maps}\nمستنيينك!' },
@@ -644,7 +699,8 @@ const waReplies = () => { const own = (C.site.waReplies || []).filter(r => !r.hi
 function fillReply(t, b) {
   const site = C.site || {}, first = String(b.name || '').trim().split(/\s+/)[0] || '';
   const v = { name: first, fullname: b.name || '', date: b.preferred_date || '', time: b.preferred_time || '', when: [b.preferred_date, b.preferred_time].filter(Boolean).join(' · '), service: b.service || '', location: b.location || '',
-    brand: site.brand || 'Carrot Production', address: L(site.address), maps: site.mapsUrl || '', phone: site.phone || '' };
+    brand: site.brand || 'Carrot Production', address: L(site.address), maps: site.mapsUrl || '', phone: site.phone || '',
+    price: egp(b.price), deposit: egp(b.deposit), rest: egp(restOf(b)) };
   /* a line whose every {word} is empty (no date yet, no maps link) is left out */
   return String(t).split('\n').filter(l => { const ks = [...l.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(k => k in v); return !ks.length || ks.some(k => String(v[k]).trim()); })
     .map(l => l.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m).replace(/ ?\(\s*\)/g, '')).join('\n').trim();
@@ -657,6 +713,8 @@ function logLine(x) {
   if (x.t === 'assign') return x.to ? 'المسؤول بقى ' + who(x.to) : 'شال المسؤول';
   if (x.t === 'edit') return 'عدّل ' + String(x.text || '').split(',').map(k => FIELD_AR[k] || k).join('، ');
   if (x.t === 'lost') return x.to ? 'سبب الإلغاء: ' + x.to : 'شال سبب الإلغاء';
+  if (x.t === 'price') return x.to != null ? 'السعر المتفق عليه: ' + egp(+x.to) + (x.from != null ? ' (كان ' + egp(+x.from) + ')' : '') : 'شال السعر';
+  if (x.t === 'deposit') return x.to != null ? 'العربون: ' + egp(+x.to) + (x.from != null ? ' (كان ' + egp(+x.from) + ')' : '') : 'شال العربون';
   if (x.t === 'from') return x.to ? 'جه منين: ' + chName(x.to) : 'شال «جه منين»';
   return x.t === 'created' ? 'ضاف العميل' : '';
 }
@@ -694,6 +752,19 @@ function bookingCard(b) {
     if (manage) lr.append(btn(b.lost_reason ? 'غيّر' : 'سجّل السبب', async () => { const r = await askLost(b); if (r !== false) patchBooking(b, { lost_reason: r || null }, 'اتحفظ'); }));
     s1.append(lr);
   }
+
+  /* money: agreed price and deposit */
+  const sm = sec('الفلوس');
+  if (manage) {
+    const row = h('div', 'bk-money'), mk = (id, l, v) => { const lb = h('label'); lb.append(h('span', '', l)); const i = h('input'); i.id = id; i.type = 'text'; i.inputMode = 'numeric'; i.dir = 'ltr'; i.placeholder = '0'; i.value = v == null ? '' : v; lb.append(i); row.append(lb); return i; };
+    const pr = mk('bkPrice', 'السعر المتفق عليه (ج)', b.price), dp = mk('bkDeposit', 'العربون اللي اتدفع (ج)', b.deposit), rest = h('p', 'bk-rest');
+    const num = v => { v = String(v).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[,\s]/g, ''); return v === '' ? null : /^\d+$/.test(v) ? +v : NaN; };
+    const show = () => { const p = num(pr.value), d = num(dp.value); rest.textContent = Number.isNaN(p) || Number.isNaN(d) ? 'اكتب أرقام بس' : p == null ? '' : 'الباقي: ' + egp(Math.max(0, p - (d || 0))) + (d && d > p ? ' (العربون أكبر من السعر!)' : ''); };
+    pr.oninput = dp.oninput = show; show();
+    const save = btn('احفظ', () => { const p = num(pr.value), d = num(dp.value); if (Number.isNaN(p) || Number.isNaN(d)) { toast('اكتب أرقام بس', true); return; } const v = {}; if (p !== (b.price ?? null)) v.price = p; if (d !== (b.deposit ?? null)) v.deposit = d; if (!Object.keys(v).length) { toast('مفيش تغيير'); return; } patchBooking(b, v, 'اتحفظ'); }, 'b sm main');
+    [pr, dp].forEach(i => i.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); save.click(); } });
+    row.append(save); sm.append(row, rest);
+  } else sm.append(h('p', 'bk-none', b.price == null ? 'لسه مفيش سعر متسجل.' : `السعر ${egp(b.price)} · العربون ${egp(b.deposit || 0)} · الباقي ${egp(restOf(b))}`));
 
   /* next follow-up */
   const s2 = sec('المتابعة الجاية');
@@ -755,8 +826,8 @@ function bookingCard(b) {
 }
 
 /* add a client by hand, or correct a request */
-function bookingForm(b) {
-  const m = modal(b ? 'تعديل بيانات ' + b.name : 'عميل جديد'), f = h('form', 'body bk-form'), v = b || {}, services = [...new Set(bookings.map(x => x.service).filter(Boolean))].slice(0, 40), locs = (C.sections.rooms?.rooms || []).flatMap(r => (r.locs || []).map(l => L(l.name))).filter(Boolean);
+function bookingForm(b, preset) {
+  const m = modal(b ? 'تعديل بيانات ' + b.name : 'عميل جديد'), f = h('form', 'body bk-form'), v = b || preset || {}, services = [...new Set(bookings.map(x => x.service).filter(Boolean))].slice(0, 40), locs = (C.sections.rooms?.rooms || []).flatMap(r => (r.locs || []).map(l => L(l.name))).filter(Boolean);
   const one = (k, l, o = {}) => `<label>${l}${o.req ? ' *' : ''}<input name="${k}" value="${esc(v[k] || '')}" maxlength="${o.max || 200}"${o.req ? ' required' : ''}${o.type ? ` type="${o.type}"` : ''}${o.dir ? ` dir="${o.dir}"` : ''}${o.list ? ` list="${o.list}"` : ''}></label>`;
   f.innerHTML = `<div class="two">${one('name', 'الاسم', { req: 1, max: 80 })}${one('phone', 'الموبايل', { req: 1, max: 20, type: 'tel', dir: 'ltr' })}</div>
     <div class="two">${one('service', 'الخدمة', { list: 'bkSv' })}${one('location', 'اللوكيشن', { list: 'bkLc' })}</div>
@@ -779,7 +850,7 @@ function bookingForm(b) {
 
 function exportCsv() {
   const notes = b => (b.log || []).filter(x => x.t === 'note').map(x => dt(x.at, { day: 'numeric', month: 'numeric' }) + ' ' + who(x.by) + ': ' + x.text).join(' | ');
-  const cols = [['التاريخ', b => new Date(b.created_at).toLocaleString('ar-EG')], ['الاسم', b => b.name], ['الموبايل', b => b.phone], ['الخدمة', b => b.service], ['اللوكيشن', b => b.location], ['اليوم', b => b.preferred_date], ['الوقت', b => b.preferred_time], ['الرسالة', b => b.message], ['أسئلة زيادة', b => extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ')], ['الحالة', b => statusName(b.status)], ['سبب الإلغاء', b => b.lost_reason], ['جه منين', fromText], ['المتابعة الجاية', b => b.follow_up_at ? new Date(b.follow_up_at).toLocaleString('ar-EG') : ''], ['المسؤول', b => b.assignee_email], ['الملحوظات', notes]];
+  const cols = [['التاريخ', b => new Date(b.created_at).toLocaleString('ar-EG')], ['الاسم', b => b.name], ['الموبايل', b => b.phone], ['الخدمة', b => b.service], ['اللوكيشن', b => b.location], ['اليوم', b => b.preferred_date], ['الوقت', b => b.preferred_time], ['الرسالة', b => b.message], ['أسئلة زيادة', b => extraOf(b).map(([a, v]) => a + ': ' + v).join(' | ')], ['الحالة', b => statusName(b.status)], ['سبب الإلغاء', b => b.lost_reason], ['السعر المتفق عليه', b => b.price], ['العربون', b => b.deposit], ['الباقي', restOf], ['جه منين', fromText], ['المتابعة الجاية', b => b.follow_up_at ? new Date(b.follow_up_at).toLocaleString('ar-EG') : ''], ['المسؤول', b => b.assignee_email], ['الملحوظات', notes]];
   /* a cell that starts like a formula is kept as plain text when Excel opens it */
   const q = v => { v = String(v == null ? '' : v); if (/^[=@\t\r]|^[+-](?![\d ()+-]*$)/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const rows = [cols.map(c => q(c[0])).join(',')].concat(bookings.map(b => cols.map(c => q(c[1](b))).join(',')));
@@ -946,6 +1017,25 @@ async function drawTeam() {
     del.onclick = async () => { try { await api('DELETE', '/team/invites/' + encodeURIComponent(v.email)); drawTeam(); } catch (err) { toast(fail(err, 'منفعش'), true); } };
     r.append(sh, ed, del); e.appendChild(r);
   });
+  backupBox(e);
+}
+
+/* the daily database copies on the server, and whether the off-server copy is working (owners only) */
+async function backupBox(e) {
+  const box = h('section', 'group bk-backup'); box.innerHTML = '<div class="gh">النسخ الاحتياطي</div>'; e.appendChild(box);
+  let r; try { r = await api('GET', '/backup'); } catch (err) { box.append(h('p', 'hint', fail(err, 'منفعش نجيب النسخ'))); return; }
+  const o = r.offsite || {}, ago_ = o.at ? ago(o.at) : '';
+  const st = h('p', 'bk-offsite ' + (o.ok ? 'ok' : o.failed ? 'bad' : 'off'));
+  st.textContent = o.ok ? `✅ نسخة بره السيرفر شغالة: آخر نسخة اتبعتت ${ago_}${o.remote ? ' (' + o.remote + ')' : ''}.`
+    : o.failed ? `⚠️ آخر محاولة نسخ بره السيرفر فشلت ${ago_}. اتأكد إن ربط Google Drive لسه شغال (الخطوات في docs/backend-setup.md).`
+    : 'ℹ️ النسخة بره السيرفر (Google Drive) لسه متفعلتش. لحد ما تتفعل، نزّل نسخة من هنا كل أسبوع واحفظها عندك.';
+  box.append(st);
+  if (o.ok && o.at && Date.now() - new Date(o.at) > 2 * 864e5) { st.className = 'bk-offsite bad'; st.textContent = `⚠️ آخر نسخة بره السيرفر من ${ago_}، المفروض كل يوم.`; }
+  if (!r.db.length) { box.append(h('p', 'hint', 'لسه مفيش نسخ من قاعدة البيانات على السيرفر.')); return; }
+  box.append(h('p', 'hint', `السيرفر بيعمل نسخة من قاعدة البيانات (الحجوزات، كلام الموقع، الفريق) كل يوم، وبيحتفظ بآخر 14. الصور والفيديوهات مش جوه الملف ده.`));
+  const list = h('div', 'bk-row');
+  r.db.slice(0, 5).forEach((f, i) => { const a = h('a', 'b sm' + (i ? '' : ' main'), (i ? '' : '⬇️ ') + new Date(f.at).toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + (f.size / 1048576).toFixed(1) + ' MB'); a.href = '/api/backup/' + encodeURIComponent(f.name); a.download = f.name; list.append(a); });
+  box.append(list);
 }
 function inviteModal(existing) {
   const state = existing ? { email: existing.email, role: existing.role, perms: JSON.parse(JSON.stringify(existing.perms || {})) } : { email: '', role: 'member', perms: JSON.parse(JSON.stringify(ROLE_PRESETS.content.perms)) };

@@ -33,8 +33,12 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-0}
+      BACKUP_DIR: /backups
+      OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
     volumes:
       - media:/data/media
+      # the daily database copies, so the owner can download one from the dashboard
+      - ./backups:/backups:ro
 
   caddy:
     image: caddy:2-alpine
@@ -65,6 +69,23 @@ services:
     volumes:
       - ./backups:/backups
     entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U carrot carrot | gzip > /backups/carrot-$$(date +%F).sql.gz; find /backups -name 'carrot-*.sql.gz' -mtime +14 -delete; sleep 86400; done"]
+
+  # off the server: copies the database copies and every uploaded picture/video to Google Drive
+  # (or any rclone remote) once a day. Off until set up: docs/backend-setup.md, "نسخة بره السيرفر".
+  # Turned on by COMPOSE_PROFILES=offsite and OFFSITE_REMOTE=gdrive:carrot-backups in .env.
+  offsite:
+    image: rclone/rclone:1.68.2
+    profiles: ["offsite"]
+    restart: unless-stopped
+    environment:
+      REMOTE: ${OFFSITE_REMOTE:-gdrive:carrot-backups}
+    volumes:
+      - ./rclone:/config/rclone
+      - ./backups:/backups
+      - media:/media:ro
+    # media is only ever added to (a picture deleted by mistake stays in Drive);
+    # database copies older than 60 days are removed there. The result goes in backups/offsite.txt for the dashboard.
+    entrypoint: ["sh", "-c", "sleep 900; while true; do if rclone copy /backups \"$$REMOTE/database\" --include 'carrot-*.sql.gz' && rclone copy /media \"$$REMOTE/media\" --exclude '.thumbs/**' && rclone delete \"$$REMOTE/database\" --min-age 60d; then echo \"ok $$(date -Iseconds)\" > /backups/offsite.txt; else echo \"fail $$(date -Iseconds)\" > /backups/offsite.txt; fi; sleep 86400; done"]
 
 volumes:
   db:

@@ -10,6 +10,8 @@ server/node_modules/
 server/dist/
 server/media/
 backups/
+# rclone's sign-in to Google Drive (a secret)
+rclone/
 
 # old copies: git history replaces them
 backup/

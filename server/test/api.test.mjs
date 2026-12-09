@@ -209,6 +209,11 @@ test('bookings: follow-up, responsible person, history, manual requests', async 
   r = (await P(desk, { channel: 'مكالمة' })).data;
   assert.equal(r.came_from.channel, 'مكالمة'); assert.equal(r.log.at(-1).t, 'from');
   r = (await P(desk, { channel: null })).data; assert.equal(r.came_from, null);
+  /* agreed price and deposit */
+  r = (await P(desk, { price: '2,500', deposit: 1000 })).data;
+  assert.equal(r.price, 2500); assert.equal(r.deposit, 1000); assert.deepEqual(r.log.slice(-2).map(e => e.t), ['price', 'deposit']);
+  assert.equal((await P(desk, { price: -5 })).status, 400); assert.equal((await P(desk, { deposit: 'abc' })).status, 400);
+  r = (await P(desk, { price: null })).data; assert.equal(r.price, null); assert.equal(r.deposit, 1000);
   assert.equal((await owner.call('DELETE', '/api/bookings/' + b.id)).status, 204);
 });
 
@@ -260,4 +265,14 @@ test('team: last owner kept, removal ends sessions, reset links, password change
   assert.equal((await desk.call('POST', '/api/auth/password', { current: 'wrong-wrong', next: 'desk-pass-456' })).status, 400);
   assert.equal((await desk.call('POST', '/api/auth/password', { current: 'desk-pass-123', next: 'desk-pass-456' })).status, 200);
   assert.equal((await desk.call('GET', '/api/auth/me')).status, 200, 'still signed in on this device');
+});
+
+test('database copies: owners only', async () => {
+  const r = await owner.call('GET', '/api/backup');
+  assert.equal(r.status, 200); assert.equal(r.data.db[0].name, 'carrot-2026-12-08.sql.gz'); assert.equal(r.data.offsite.ok, true);
+  assert.equal((await desk.call('GET', '/api/backup')).status, 403);
+  assert.equal((await anon.call('GET', '/api/backup')).status, 401);
+  assert.equal((await owner.call('GET', '/api/backup/..%2F.env')).status, 404);
+  const f = await owner.call('GET', '/api/backup/carrot-2026-12-08.sql.gz');
+  assert.equal(f.status, 200); assert.equal(f.data, 'fake dump');
 });

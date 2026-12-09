@@ -18,7 +18,7 @@ const out = (b: Booking) => ({
   preferred_date: b.preferredDate, preferred_time: b.preferredTime, message: b.message, lang: b.lang,
   extra: b.extra, status: b.status, handled_by_email: b.handledByEmail,
   follow_up_at: b.followUpAt, assignee_email: b.assigneeEmail, source: b.source, log: b.log,
-  came_from: b.cameFrom, lost_reason: b.lostReason,
+  came_from: b.cameFrom, lost_reason: b.lostReason, price: b.price, deposit: b.deposit,
 });
 
 /* answers to the owner's extra questions: up to 40, short text only */
@@ -42,7 +42,7 @@ function cleanFrom(v: unknown) {
 }
 
 /* one line of a booking's history */
-interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created' | 'lost' | 'from'; text?: string; from?: string | null; to?: string | null }
+interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created' | 'lost' | 'from' | 'price' | 'deposit'; text?: string; from?: string | null; to?: string | null }
 const entry = (me: Me, t: Entry['t'], more: Partial<Entry> = {}): Entry => ({ id: randomUUID().slice(0, 8), at: new Date().toISOString(), by: me.email, t, ...more });
 const KEEP_LOG = 500;
 
@@ -56,6 +56,13 @@ function details(b: any, all: boolean) {
   if ('phone' in data) data.phone = (data.phone || '').replace(/[^\d+() -]/g, '');
   if (('name' in data && (data.name || '').length < 2) || ('phone' in data && !PHONE_RE.test(data.phone || ''))) throw new BadRequestException('name_or_phone');
   return data;
+}
+/* a sum of money in pounds: a whole number, or null to clear it */
+function money(v: unknown, name: string): number | null {
+  if (v == null || v === '') return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/[,\s]/g, '')) : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > 100_000_000) throw new BadRequestException('bad_' + name);
+  return Math.round(n);
 }
 function when(v: unknown): Date | null {
   if (v == null || v === '') return null;
@@ -116,7 +123,7 @@ export class BookingsController {
   async manual(@CurrentMe() me: Me, @Body() b: any) {
     const log = [entry(me, 'created')], note = optStr(b?.note, 2000, 'note');
     if (note) log.push(entry(me, 'note', { text: note }));
-    const row = await this.db.booking.create({ data: { ...details(b, true), source: 'manual', cameFrom: cleanFrom(b?.came_from), lostReason: optStr(b?.lost_reason, 200, 'lost_reason'), assigneeEmail: me.email, handledByEmail: me.email, followUpAt: when(b?.follow_up_at), log } as any });
+    const row = await this.db.booking.create({ data: { ...details(b, true), source: 'manual', cameFrom: cleanFrom(b?.came_from), lostReason: optStr(b?.lost_reason, 200, 'lost_reason'), price: money(b?.price, 'price'), deposit: money(b?.deposit, 'deposit'), assigneeEmail: me.email, handledByEmail: me.email, followUpAt: when(b?.follow_up_at), log } as any });
     this.events.next({ type: 'insert', row: out(row) });
     return out(row);
   }
@@ -153,6 +160,7 @@ export class BookingsController {
     const lost = b?.lost_reason === undefined ? undefined : optStr(b.lost_reason, 200, 'lost_reason');
     /* the team can say where a client came from (a call, a friend...) when the page could not tell */
     const channel = b?.channel === undefined ? undefined : optStr(b.channel, 60, 'channel');
+    const price = b?.price === undefined ? undefined : money(b.price, 'price'), deposit = b?.deposit === undefined ? undefined : money(b.deposit, 'deposit');
     if (assignee && !(await this.people()).includes(assignee)) throw new BadRequestException('bad_assignee');
     return this.change(id, (old, log) => {
       const data: any = { handledByEmail: me.email };
@@ -175,6 +183,8 @@ export class BookingsController {
           data.cameFrom = Object.keys(from).length ? from : Prisma.DbNull; log.push(entry(me, 'from', { from: (old.cameFrom as any)?.channel || null, to: channel }));
         }
       }
+      if (price !== undefined && price !== old.price) { data.price = price; log.push(entry(me, 'price', { from: old.price == null ? null : String(old.price), to: price == null ? null : String(price) })); }
+      if (deposit !== undefined && deposit !== old.deposit) { data.deposit = deposit; log.push(entry(me, 'deposit', { from: old.deposit == null ? null : String(old.deposit), to: deposit == null ? null : String(deposit) })); }
       if (note) log.push(entry(me, 'note', { text: note }));
       return data;
     });
