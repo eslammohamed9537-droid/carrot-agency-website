@@ -1025,7 +1025,7 @@ async function drawTeam() {
 async function crmBox(e) {
   const box = h('section', 'group crm-box'); box.innerHTML = '<div class="gh">ربط نظام المبيعات (CRM)</div>'; e.appendChild(box);
   let s; try { s = await api('GET', '/crm'); } catch (err) { box.append(h('p', 'hint', fail(err, 'منفعش'))); return; }
-  box.insertAdjacentHTML('beforeend', `<p class="hint">كل عميل يبعت فورم الحجز أو فورم الإيجنسيز بيروح لوحده للـ CRM، والطلب بيفضل هنا كمان. هات اللينك من الـ CRM: <b>الإعدادات ← العملاء الجايين من برّه</b>، فعّل الاستقبال وانسخ اللينك وحطه هنا. اللينك فيه مفتاح سري، فبيتحفظ على السيرفر بس ومحدش من الزوار يشوفه.</p>`);
+  box.insertAdjacentHTML('beforeend', `<p class="hint">كل عميل يبعت فورم الحجز أو فورم الإيجنسيز بيروح لوحده للـ CRM، والطلب بيفضل هنا كمان. هات اللينك من الـ CRM: <b>الإعدادات ← استقبال العملاء</b>، فعّل الاستقبال وانسخ اللينك وحطه هنا. اللينك فيه مفتاح سري، فبيتحفظ على السيرفر بس ومحدش من الزوار يشوفه.</p>`);
   const f = h('div', 'f'); f.innerHTML = '<label>لينك استقبال العملاء في الـ CRM</label>';
   const url = document.createElement('input'); url.type = 'url'; url.dir = 'ltr'; url.placeholder = 'https://crm.carrot-production.com/api/leads/...'; url.value = s.url || ''; f.append(url);
   const chk = (label, val) => { const l = h('label', 'chk'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = val; l.append(c, ' ' + label); return [l, c]; };
