@@ -1,0 +1,37 @@
+# Checks the live site every 10 minutes from GitHub's computers. If the page, the
+# API/database or the dashboard does not answer, the run fails and GitHub sends the
+# repository owner an email (and a phone notification in the GitHub app).
+# Turn it off: GitHub > Actions > "Is the site up?" > ... > Disable workflow.
+# GitHub pauses scheduled checks after 60 days with no commits; the Actions tab then shows a button to turn them back on.
+name: Is the site up?
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the site, the database and the dashboard
+        env:
+          SITE: https://carrot-production.com
+        run: |
+          # a page counts as down only if it fails three times, a minute apart
+          check() {
+            for i in 1 2 3; do
+              code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 20 "$SITE$1" || echo 000)
+              if [ "$code" = "200" ] && grep -q "$2" /tmp/body; then echo "ok   $1"; return 0; fi
+              echo "try $i: $1 answered $code"; sleep 60
+            done
+            echo "::error::$SITE$1 is not working (last answer: $code)"; return 1
+          }
+          fail=0
+          check /            'window.CONTENT\|content.js' || fail=1
+          check /api/health  '"ok":true'                 || fail=1
+          check /admin.html  'admin'                     || fail=1
+          exit $fail
