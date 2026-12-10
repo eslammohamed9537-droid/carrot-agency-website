@@ -36,7 +36,7 @@ const ERRORS = {
   reset_invalid: 'لينك الباسورد ده انتهى أو اتستخدم قبل كده. اطلب لينك جديد من صاحب الموقع.',
   already_member: 'الإيميل ده عضو بالفعل. عدّل صلاحياته من القايمة.', last_owner: 'لازم يفضل صاحب موقع واحد على الأقل.',
   name_or_phone: 'اكتب الاسم ورقم موبايل صحيح.', not_your_note: 'الملحوظة دي كتبها حد تاني.', bad_assignee: 'الشخص ده مش بيدير الحجوزات.', bad_follow_up: 'الميعاد ده مش مظبوط.',
-  bad_email: 'اكتب إيميل صحيح.', bad_file_type: 'نوع الملف ده مش مسموح.', not_signed_in: 'انتهى الدخول. ادخل تاني.'
+  bad_crm_url: 'اكتب لينك الـ CRM كامل (بيبدأ بـ https://).', bad_email: 'اكتب إيميل صحيح.', bad_file_type: 'نوع الملف ده مش مسموح.', not_signed_in: 'انتهى الدخول. ادخل تاني.'
 };
 const fail = (e, fallback) => {
   const m = (e && e.message) || '';
@@ -1017,7 +1017,44 @@ async function drawTeam() {
     del.onclick = async () => { try { await api('DELETE', '/team/invites/' + encodeURIComponent(v.email)); drawTeam(); } catch (err) { toast(fail(err, 'منفعش'), true); } };
     r.append(sh, ed, del); e.appendChild(r);
   });
+  crmBox(e);
   backupBox(e);
+}
+
+/* the owner's sales CRM ("نظام المبيعات"): every new request is sent on to its leads link (server/src/crm/crm.ts) */
+async function crmBox(e) {
+  const box = h('section', 'group crm-box'); box.innerHTML = '<div class="gh">ربط نظام المبيعات (CRM)</div>'; e.appendChild(box);
+  let s; try { s = await api('GET', '/crm'); } catch (err) { box.append(h('p', 'hint', fail(err, 'منفعش'))); return; }
+  box.insertAdjacentHTML('beforeend', `<p class="hint">كل عميل يبعت فورم الحجز أو فورم الإيجنسيز بيروح لوحده للـ CRM، والطلب بيفضل هنا كمان. هات اللينك من الـ CRM: <b>الإعدادات ← العملاء الجايين من برّه</b>، فعّل الاستقبال وانسخ اللينك وحطه هنا. اللينك فيه مفتاح سري، فبيتحفظ على السيرفر بس ومحدش من الزوار يشوفه.</p>`);
+  const f = h('div', 'f'); f.innerHTML = '<label>لينك استقبال العملاء في الـ CRM</label>';
+  const url = document.createElement('input'); url.type = 'url'; url.dir = 'ltr'; url.placeholder = 'https://crm.carrot-production.com/api/leads/...'; url.value = s.url || ''; f.append(url);
+  const chk = (label, val) => { const l = h('label', 'chk'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = val; l.append(c, ' ' + label); return [l, c]; };
+  const [l1, on] = chk('ابعت كل طلب جديد للـ CRM', !!s.on), [l2, man] = chk('وكمان العملاء اللي الفريق بيضيفهم بإيده هنا', s.manual !== false);
+  const row = h('div', 'bk-row');
+  const save = h('button', 'b main', 'احفظ'), test = h('button', 'b', 'جرّب اللينك');
+  save.onclick = async () => {
+    try { s = await api('PUT', '/crm', { url: url.value.trim(), on: on.checked, manual: man.checked }); toast(s.on ? 'اتحفظ. الطلبات الجديدة هتروح للـ CRM.' : 'اتحفظ. الإرسال للـ CRM واقف.'); }
+    catch (err) { toast(fail(err, 'منفعش'), true); }
+  };
+  test.onclick = async () => {
+    if (!url.value.trim()) { toast('حط اللينك الأول.', true); return; }
+    test.disabled = true;
+    try { const r = await api('POST', '/crm/test', { url: url.value.trim() }); toast(r.ok ? '✅ اللينك شغال، والـ CRM جاهز يستقبل.' : '⚠️ ' + r.error, !r.ok); }
+    catch (err) { toast(fail(err, 'منفعش'), true); }
+    test.disabled = false;
+  };
+  row.append(save, test); box.append(f, l1, l2, row);
+  const sent = s.sent || [];
+  if (!sent.length) { box.append(h('p', 'hint', s.on ? 'لسه مفيش طلبات اتبعتت للـ CRM.' : '')); return; }
+  box.append(h('p', 'hint', 'آخر الطلبات اللي اتبعتت:'));
+  sent.slice(0, 10).forEach(x => {
+    const r = h('div', 'crm-sent ' + (x.ok ? 'ok' : 'bad'));
+    r.append(h('span', '', (x.ok ? '✅ ' : '⚠️ ') + x.name + ' · ' + ago(x.at) + (x.ok ? (x.existing ? ' · كان موجود في الـ CRM، اتسجل إنه رجع سأل' : '') : ' · ' + (x.error || 'موصلش') + (x.tries > 1 ? ' (اتجرب ' + x.tries + ' مرات)' : ''))));
+    const again = h('button', 'b sm', 'جرّب تاني');
+    again.onclick = async () => { again.disabled = true; try { const y = await api('POST', '/crm/send/' + x.id); toast(y.ok ? '✅ وصل الـ CRM' : '⚠️ ' + y.error, !y.ok); drawTeam(); } catch (err) { toast(fail(err, 'منفعش'), true); again.disabled = false; } };
+    if (!x.ok) r.append(again);
+    box.append(r);
+  });
 }
 
 /* the daily database copies on the server, and whether the off-server copy is working (owners only) */

@@ -276,3 +276,58 @@ test('database copies: owners only', async () => {
   const f = await owner.call('GET', '/api/backup/carrot-2026-12-08.sql.gz');
   assert.equal(f.status, 200); assert.equal(f.data, 'fake dump');
 });
+
+test('sales CRM: owner sets the link, new requests are sent on, failures can be sent again', async () => {
+  const http = await import('node:http');
+  const got = []; let down = true;
+  const crm = http.createServer((req, res) => {
+    const ok = req.url.startsWith('/api/leads/good~');
+    if (req.method === 'GET') { res.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok })); return; }
+    let body = ''; req.on('data', c => body += c); req.on('end', () => {
+      const lead = JSON.parse(body);
+      if (lead.phone === '01099990000' && down) { down = false; res.writeHead(503); res.end('{"ok":false}'); return; }
+      got.push(lead); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, clientId: got.length }));
+    });
+  });
+  await new Promise(r => crm.listen(3199, '127.0.0.1', r));
+  const good = 'http://127.0.0.1:3199/api/leads/good~0123456789abcdef', wait = () => new Promise(r => setTimeout(r, 400));
+  try {
+    assert.equal((await desk.call('GET', '/api/crm')).status, 403, 'owners only');
+    assert.equal((await anon.call('GET', '/api/crm')).status, 401);
+    assert.equal((await owner.call('PUT', '/api/crm', { url: 'ftp://x', on: true })).data.message, 'bad_crm_url');
+    assert.equal((await owner.call('PUT', '/api/crm', { on: true })).data.message, 'bad_crm_url', 'cannot switch on without a link');
+    assert.equal((await owner.call('POST', '/api/crm/test', { url: 'http://127.0.0.1:3199/api/leads/bad~0123456789abcdef' })).data.ok, false);
+    assert.equal((await owner.call('POST', '/api/crm/test', { url: good })).data.ok, true, 'test does not add a client');
+    assert.equal(got.length, 0);
+
+    /* switched off: nothing is sent */
+    await owner.call('PUT', '/api/crm', { url: good, on: false });
+    const ip = { headers: { 'x-forwarded-for': '10.20.30.40' } };
+    await anon.call('POST', '/api/bookings', { name: 'Off Test', phone: '01055550000' }, ip); await wait();
+    assert.equal(got.length, 0);
+
+    assert.equal((await owner.call('PUT', '/api/crm', { on: true })).data.on, true);
+    assert.equal((await anon.call('POST', '/api/bookings', { name: 'سارة', phone: '01011112222', service: 'بودكاست', location: 'لوكيشن 3', preferred_date: '2026-12-20', message: 'عايزة أصور', extra: { 'الإيميل': 'sara@x.com' }, came_from: { channel: 'facebook', utm_medium: 'paid', utm_campaign: 'dec' } }, ip)).status, 201);
+    await wait();
+    assert.equal(got.length, 1);
+    const l = got[0];
+    assert.equal(l.name, 'سارة'); assert.equal(l.phone, '01011112222'); assert.equal(l.service, 'بودكاست'); assert.equal(l.email, 'sara@x.com');
+    assert.equal(l.source, 'الموقع · Facebook Ads'); assert.equal(l.campaign, 'dec');
+    assert.match(l.notes, /لوكيشن 3/); assert.match(l.notes, /2026-12-20/); assert.match(l.notes, /عايزة أصور/); assert.match(l.notes, /رقم الطلب في الموقع: #\d+/);
+
+    /* the CRM was down: recorded as failed, then sent again by hand */
+    await owner.call('POST', '/api/bookings/manual', { name: 'Walk In', phone: '01099990000' }); await wait();
+    let s = (await owner.call('GET', '/api/crm')).data;
+    assert.equal(s.sent[0].ok, false); assert.equal(s.sent[0].name, 'Walk In'); assert.equal(s.sent[1].ok, true);
+    const again = await owner.call('POST', '/api/crm/send/' + s.sent[0].id);
+    assert.equal(again.data.ok, true); assert.match(got.at(-1).notes, /بإيد الفريق/);
+    s = (await owner.call('GET', '/api/crm')).data;
+    assert.equal(s.sent.filter(x => x.name === 'Walk In').length, 1, 'one line per request');
+
+    /* manual requests can be left out */
+    await owner.call('PUT', '/api/crm', { manual: false });
+    const n = got.length; await owner.call('POST', '/api/bookings/manual', { name: 'Not Sent', phone: '01088880000' }); await wait();
+    assert.equal(got.length, n);
+    await owner.call('PUT', '/api/crm', { on: false });
+  } finally { crm.close(); }
+});
