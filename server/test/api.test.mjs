@@ -315,6 +315,12 @@ test('sales CRM: owner sets the link, new requests are sent on, failures can be 
     assert.equal(l.source, 'الموقع · Facebook Ads'); assert.equal(l.campaign, 'dec');
     assert.match(l.notes, /لوكيشن 3/); assert.match(l.notes, /2026-12-20/); assert.match(l.notes, /عايزة أصور/); assert.match(l.notes, /رقم الطلب في الموقع: #\d+/);
 
+    /* agency requests are marked apart */
+    await anon.call('POST', '/api/bookings', { name: 'Agency X', phone: '01033334444', service: 'عضوية إيجنسي · Gold', extra: { 'اسم الإيجنسي': 'X Media' } }, ip); await wait();
+    const ag = got.at(-1);
+    assert.equal(ag.service, 'عضوية إيجنسي'); assert.equal(ag.source, 'صفحة الإيجنسيز');
+    assert.match(ag.notes, /طلب عضوية إيجنسي/); assert.match(ag.notes, /الباقة: Gold/); assert.match(ag.notes, /X Media/);
+
     /* the CRM was down: recorded as failed, then sent again by hand */
     await owner.call('POST', '/api/bookings/manual', { name: 'Walk In', phone: '01099990000' }); await wait();
     let s = (await owner.call('GET', '/api/crm')).data;

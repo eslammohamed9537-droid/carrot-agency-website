@@ -21,8 +21,11 @@ export function leadOf(b: Booking) {
   const ad = /cpc|ppc|paid|\bads?\b|sponsor/i.test(from.utm_medium || '') || from.click === 'gclid' || from.click === 'ttclid'; /* isAd() in admin-cloud.js */
   const where = from.channel && from.channel !== 'direct' ? (CHANNEL[from.channel] || from.channel) : '';
   const email = Object.entries(extra).find(([k, v]) => /mail|إيميل|ايميل|البريد/i.test(k) && /@/.test(v))?.[1];
+  /* agency requests are marked on their own: service "عضوية إيجنسي" (the tier goes to the notes) and source "صفحة الإيجنسيز" */
+  const tier = agency ? (b.service || '').replace(/^عضوية إيجنسي\s*·?\s*/, '').trim() : '';
   const lines = [
-    b.source === 'manual' ? 'اتضاف بإيد الفريق في داشبورد الموقع' : agency ? 'من صفحة الإيجنسيز في الموقع' : 'من فورم الحجز في الموقع',
+    b.source === 'manual' ? 'اتضاف بإيد الفريق في داشبورد الموقع' : agency ? '🏢 طلب عضوية إيجنسي (من صفحة الإيجنسيز)' : 'من فورم الحجز في الموقع',
+    tier && 'الباقة: ' + tier,
     b.location && 'اللوكيشن: ' + b.location,
     (b.preferredDate || b.preferredTime) && 'معاد التصوير: ' + [b.preferredDate, b.preferredTime].filter(Boolean).join(' '),
     b.message && 'الرسالة: ' + b.message,
@@ -34,8 +37,8 @@ export function leadOf(b: Booking) {
   let notes = lines.join('\n');
   if (notes.length > 1000) notes = notes.slice(0, 990) + '…';
   return {
-    name: b.name, phone: b.phone, email: email || undefined, service: b.service || undefined, notes,
-    source: 'الموقع' + (where ? ' · ' + where : '') + (ad ? ' Ads' : ''),
+    name: b.name, phone: b.phone, email: email || undefined, service: agency ? 'عضوية إيجنسي' : b.service || undefined, notes,
+    source: (agency ? 'صفحة الإيجنسيز' : 'الموقع') + (where ? ' · ' + where : '') + (ad ? ' Ads' : ''),
     campaign: from.utm_campaign || undefined,
   };
 }
