@@ -274,6 +274,7 @@ textarea.code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:140
 .mbox footer{display:flex;gap:8px;justify-content:flex-end;padding:12px 14px;border-top:1px solid var(--line)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24302a;border:1px solid var(--line-2);padding:10px 18px;border-radius:12px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.5);font-weight:500}
 .toast.err{border-color:var(--danger);color:#ffd2cc}
+.vis{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;padding:10px 14px;border-radius:12px;background:rgba(47,138,80,.14);border:1px solid rgba(47,138,80,.45);font-size:14px}.vis.off{background:rgba(252,125,1,.12);border-color:rgba(252,125,1,.45)}.vis small{color:var(--muted)}
 .banner{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:rgba(252,125,1,.12);border:1px solid rgba(252,125,1,.4);font-size:14px}
 .banner .b{margin-top:8px}
 /* find anything */
@@ -1093,7 +1094,13 @@ function drawEdit(){
   const bn=document.createElement('div');bn.className='banner';
   if(!a.show)bn.textContent='النافذة مش ظاهرة للزوار دلوقتي (بس إنت شايفها في المعاينة). علّم على "اعرض النافذة للزوار" واحفظ.';else if(end&&end<new Date())bn.textContent='العرض خلص يوم '+a.until+'، فالنافذة مش بتظهر للزوار. غيّر التاريخ أو امسحه.';
   if(bn.textContent)e.appendChild(bn)}
- if(!PANELS.includes(current)&&obj.visible===false){const bn=document.createElement('div');bn.className='banner';bn.textContent='القسم ده مخفي من الصفحة دلوقتي. دوس على العين جنبه في القايمة عشان يظهر.';e.appendChild(bn)}
+ /* every section: a clear show/hide switch on top (the same as the eye in the menu) */
+ if(!PANELS.includes(current)&&C.sections[current]){const off=obj.visible===false,v=document.createElement('div');v.className='vis'+(off?' off':'');
+  v.innerHTML=`<span>${off?'🙈 القسم ده <b>مخفي</b> من الموقع':'👁 القسم ده <b>ظاهر</b> في الموقع'}</span>`;
+  if(can('structure')){const t=document.createElement('button');t.type='button';t.className='b sm'+(off?' main':'');t.textContent=off?'اظهره':'اخفيه';
+   t.onclick=()=>{C.sections[current].visible=off;changed(true);drawSide();drawEdit()};v.appendChild(t)}
+  else v.insertAdjacentHTML('beforeend','<small>إظهاره أو إخفاؤه محتاج صلاحية ترتيب الأقسام</small>');
+  e.appendChild(v)}
  if(!localTip()){const tp=document.createElement('div');tp.className='tip';tp.innerHTML='<p><b>أسهل طريقة:</b> دوس على أي كلمة أو صورة في المعاينة، وهتفتحلك الخانة بتاعتها هنا على طول. أو اكتب أي كلمة في خانة البحث فوق القايمة.</p>';
   const x=document.createElement('button');x.className='b sm';x.textContent='تمام';x.onclick=()=>{try{localStorage.setItem('carrot-tip-pick','1')}catch(er){}tp.remove()};tp.appendChild(x);e.appendChild(tp)}
  if(current==='agencies')drawAgencies(e,obj);else fields(e,obj,SCHEMA[type],current);
