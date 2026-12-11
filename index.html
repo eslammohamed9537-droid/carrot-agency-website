@@ -906,7 +906,9 @@ const SECTIONS={
 
  work:s=>{
   /* three rails (reels, podcast, videos); tabs show when two or more have items, the first with items opens */
-  const T=[['reels',s.reelsTab],['pods',s.podsTab],['vids',L(s.vidsTab)?s.vidsTab:{ar:'فيديوهات',en:'Videos'}]].filter(([k])=>V(s[k]).length),first=T.length?T[0][0]:'reels';
+  const T=[['reels',s.reelsTab],['pods',s.podsTab],['vids',L(s.vidsTab)?s.vidsTab:{ar:'فيديوهات',en:'Videos'}]].filter(([k])=>V(s[k]).length);
+  /* the owner picks which tab comes first (firstTab); the rest keep their order */
+  const fi=T.findIndex(([k])=>k===s.firstTab);if(fi>0)T.unshift(...T.splice(fi,1));const first=T.length?T[0][0]:'reels';
   return `<section id="work"><div class="wrap"><div class="sec-head"><div>${L(s.eyebrow)?`<span class="eyebrow">${H(s.eyebrow)}</span>`:''}<h2>${H(s.title)}</h2>${L(s.note)?`<p class="note">${H(s.note)}</p>`:''}</div>
    ${T.length>1?`<div class="seg glass" role="group" aria-label="${u('workType')}">${T.map(([k,n])=>`<button type="button" data-t="${k}" aria-pressed="${k===first}">${H(n)}</button>`).join('')}</div>`:''}</div>
    ${['reels','pods','vids'].map(k=>`<div class="rail ${k}" id="rail-${k}"${k===first?'':' hidden'}></div>`).join('')}</div></section>`},
