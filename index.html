@@ -254,7 +254,17 @@ button.work,a.work{cursor:pointer}
 /* a tab with its own text, picture, points, prices and button (cyclorama, booking a whole room...) */
 .room-info{display:grid;gap:18px;padding:clamp(16px,3vw,26px);border-radius:calc(26px*var(--rk));margin-bottom:16px}
 .room-info.has-img{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
-.room-info>img{width:100%;border-radius:calc(18px*var(--rk));display:block;aspect-ratio:4/3;object-fit:cover}
+.room-info .ri-gal{min-width:0;display:grid;gap:8px}
+.room-info .ri-main{position:relative}
+.room-info .ri-main img{width:100%;border-radius:calc(18px*var(--rk));display:block;aspect-ratio:4/3;object-fit:cover;background:rgba(255,255,255,.04)}
+.room-info.only-img .ri-main img{aspect-ratio:16/9}
+.room-info .ri-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:1px solid var(--glass-edge);background:rgba(10,10,10,.5);backdrop-filter:blur(8px);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}
+.room-info .ri-prev{inset-inline-start:10px}.room-info .ri-next{inset-inline-end:10px}
+.room-info .ri-count{position:absolute;bottom:10px;inset-inline-end:10px;padding:3px 10px;border-radius:99px;background:rgba(10,10,10,.55);color:#fff;font-size:12.5px;direction:ltr}
+.room-info .ri-thumbs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.room-info .ri-thumbs::-webkit-scrollbar{display:none}
+.room-info .ri-thumbs button{flex:none;width:68px;aspect-ratio:4/3;padding:0;border:2px solid transparent;border-radius:calc(10px*var(--rk));overflow:hidden;cursor:pointer;background:none;opacity:.6;transition:opacity .2s,border-color .2s}
+.room-info .ri-thumbs button.on{opacity:1;border-color:var(--carrot)}
+.room-info .ri-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 .room-info p{color:var(--muted);white-space:pre-line;margin:0 0 12px}
 .room-info ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
 .room-info li{display:flex;gap:10px;align-items:flex-start}.room-info li::before{content:"";flex:none;width:8px;height:8px;margin-top:9px;border-radius:50%;background:var(--carrot);box-shadow:0 0 0 4px color-mix(in srgb,var(--carrot) 22%,transparent)}
@@ -1104,11 +1114,23 @@ function glassIn(e,dir){if(!e)return;e.style.setProperty('--dir',dir||1);e.class
 
 /* a room tab's own block: text, picture, points, prices and a button (all optional) */
 function roomInfo(r){
- const box=$('roomInfo'),pts=(r.points||[]).filter(p=>L(p)),pr=V(r.prices).filter(p=>L(p.label)||p.price),has=!r.plan&&(L(r.about)||r.aboutImg||pts.length||pr.length||L(r.btnText));
- box.hidden=!has;box.classList.toggle('has-img',!!r.aboutImg);if(!has){box.innerHTML='';return}
+ /* photos of the tab: the first picture plus any number more (aboutImgs) */
+ const ims=[r.aboutImg,...(r.aboutImgs||[])].filter((x,i,a)=>x&&a.indexOf(x)===i);
+ const box=$('roomInfo'),pts=(r.points||[]).filter(p=>L(p)),pr=V(r.prices).filter(p=>L(p.label)||p.price),txt=L(r.about)||pts.length||pr.length||L(r.btnText),has=!r.plan&&(txt||ims.length);
+ box.hidden=!has;box.classList.toggle('has-img',!!ims.length&&!!txt);box.classList.toggle('only-img',!!ims.length&&!txt);if(!has){box.innerHTML='';return}
  const msg=L(r.btnMsg)||(L(r.btnText)+' · '+L(r.name)),link=!r.btnLink||r.btnLink==='whatsapp'?wa(msg):r.btnLink;
- box.innerHTML=(r.aboutImg?`<img src="${esc(r.aboutImg)}" alt="${H(r.name)}" loading="lazy">`:'')+`<div>${L(r.about)?`<p>${H(r.about)}</p>`:''}${pts.length?`<ul>${pts.map(p=>`<li>${H(p)}</li>`).join('')}</ul>`:''}${pr.length?`<div class="rp">${pr.map(p=>`<div><span>${H(p.label)}</span><b>${esc(p.price)}</b></div>`).join('')}</div>`:''}${L(r.btnText)?`<a class="btn" href="${esc(link)}"${/^https?:/.test(link)?' target="_blank" rel="noopener"':''}>${H(r.btnText)}</a>`:''}</div>`;
- if(r.aboutImg){const im=box.querySelector('img');im.style.cursor='zoom-in';im.onclick=()=>openLb({imgs:[r.aboutImg],name:r.name})}
+ const n=ims.length,arr=d=>`<button type="button" class="ri-nav ri-${d}" aria-label="${esc(u(d==='prev'?'prev':'next'))}">${(d==='prev')!==(document.documentElement.dir==='rtl')?'‹':'›'}</button>`;
+ box.innerHTML=(n?`<div class="ri-gal"><div class="ri-main"><img src="${esc(ims[0])}" alt="${H(r.name)}" loading="lazy">${n>1?arr('prev')+arr('next')+`<span class="ri-count">1 / ${n}</span>`:''}</div>${n>1?`<div class="ri-thumbs">${ims.map((x,i)=>`<button type="button" class="${i?'':'on'}" aria-label="${i+1}"><img src="${esc(x)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}</div>`:'')+(txt?`<div>${L(r.about)?`<p>${H(r.about)}</p>`:''}${pts.length?`<ul>${pts.map(p=>`<li>${H(p)}</li>`).join('')}</ul>`:''}${pr.length?`<div class="rp">${pr.map(p=>`<div><span>${H(p.label)}</span><b>${esc(p.price)}</b></div>`).join('')}</div>`:''}${L(r.btnText)?`<a class="btn" href="${esc(link)}"${/^https?:/.test(link)?' target="_blank" rel="noopener"':''}>${H(r.btnText)}</a>`:''}</div>`:'');
+ if(!n)return;
+ let at=0;const main=box.querySelector('.ri-main img'),th=[...box.querySelectorAll('.ri-thumbs button')],cnt=box.querySelector('.ri-count');
+ const show=i=>{at=(i+n)%n;main.src=ims[at];th.forEach((b,k)=>b.classList.toggle('on',k===at));if(cnt)cnt.textContent=`${at+1} / ${n}`;const t=th[at];if(t)t.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})};
+ main.style.cursor='zoom-in';main.onclick=()=>openLb({imgs:ims,name:r.name,start:at});
+ th.forEach((b,k)=>b.onclick=()=>show(k));
+ const pv=box.querySelector('.ri-prev'),nx=box.querySelector('.ri-next'),rtl=document.documentElement.dir==='rtl';
+ if(pv){pv.onclick=()=>show(at-1);nx.onclick=()=>show(at+1)}
+ /* swipe on phones */
+ let sx=null;main.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+ main.addEventListener('touchend',e=>{if(sx==null||n<2)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>40)show(at+((dx<0)!==rtl?1:-1))},{passive:true});
 }
 function setupRooms(s){
  const tabs=$('roomTabs'),locsEl=$('locs'),planView=$('planView'),rooms=V(s.rooms).map(r=>Object.assign({},r,{locs:V(r.locs)}));
