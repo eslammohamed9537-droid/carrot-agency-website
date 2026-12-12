@@ -228,6 +228,32 @@ function sendWithProgress(path, form) {
     x.onerror = () => rej(new Error('network')); x.send(form);
   });
 }
+/* files over 90 MB go up in 50 MB pieces: Cloudflare (free) refuses any single request over 100 MB.
+   A failed piece is tried again (the server says how much it already has), up to 5 times. */
+const BIG = 90 * 1048576, PIECE = 50 * 1048576;
+async function sendInParts(kind, file) {
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  let at = 0, tries = 0;
+  while (at < file.size) {
+    const piece = file.slice(at, at + PIECE);
+    try {
+      const d = await new Promise((res, rej) => {
+        const x = new XMLHttpRequest(); x.open('POST', BK.api + '/media/part?id=' + id + '&at=' + at); x.withCredentials = true;
+        x.setRequestHeader('Content-Type', 'application/octet-stream');
+        x.upload.onprogress = e => { const p = Math.floor((at + e.loaded) / file.size * 100); toast('بيترفع... ' + p + '% (' + mb(at + e.loaded) + ' من ' + mb(file.size) + ')'); };
+        x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
+          if (x.status >= 200 && x.status < 300) res(d); else { const err = new Error((d && d.message) || ('HTTP ' + x.status)); err.status = x.status; err.have = d && d.have; rej(err); } };
+        x.onerror = () => rej(new Error('network')); x.send(piece);
+      });
+      at = d.have; tries = 0;
+    } catch (e) {
+      if (e.status === 409 && typeof e.have === 'number') { at = e.have; continue; }
+      if (e.status && e.status < 500 && e.status !== 429 || ++tries > 5) throw e;
+      await new Promise(r => setTimeout(r, 2000 * tries)); /* the retry is answered with 409 + how much arrived if the piece did get through */
+    }
+  }
+  return api('POST', '/media/part/done', { id, kind, name: file.name, type: file.type, size: file.size });
+}
 const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' ميجا' : Math.max(1, Math.round(n / 1024)) + ' KB';
 async function cloudUpload(kind, onPick) {
   if (!can('media')) { toast('مش عندك صلاحية ترفع ملفات. تقدر تختار من الموجود.', true); return; }
@@ -237,7 +263,7 @@ async function cloudUpload(kind, onPick) {
     /* any size; pictures keep their format and quality (only HEIC/TIFF are converted, see prepareImage) */
     if (kind === 'img') { try { file = await prepareImage(file); } catch (e) { toast(e.message, true); return; } }
     const form = new FormData(); form.append('file', file, file.name);
-    try { const r = await sendWithProgress('/media?kind=' + kind, form); toast('اترفع ✓ ' + mb(file.size)); onPick(r.url); }
+    try { const r = file.size > BIG ? await sendInParts(kind, file) : await sendWithProgress('/media?kind=' + kind, form); toast('اترفع ✓ ' + mb(file.size)); onPick(r.url); }
     catch (e) { toast('الرفع منفعش: ' + fail(e, ''), true); }
   };
   fi.click();

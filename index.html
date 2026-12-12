@@ -34,7 +34,7 @@
 <style>.pre-en body{visibility:hidden}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<!--fonts: the server swaps these for the theme's own fonts--><link rel="stylesheet" data-font="Readex Pro" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;500;700&display=swap"><link rel="stylesheet" data-font="IBM Plex Sans Arabic" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap"><!--/fonts-->
 <style>
 /* Layout: dark studio-at-night stage. Full-bleed moving hero behind frosted "liquid glass" panels; portfolio rails (reels 9:16, podcasts 16:9); rooms as a glass tab switcher; glass contact dock. Single dark look on purpose. */
 :root{
@@ -143,6 +143,12 @@ p{margin:0}
 .glass{position:relative;background:var(--glass);-webkit-backdrop-filter:blur(var(--gb)) saturate(170%);backdrop-filter:blur(var(--gb)) saturate(170%);
   border:1px solid var(--glass-edge);border-radius:calc(28px*var(--rk));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.06),inset 0 0 24px rgba(255,255,255,.05),0 24px 60px rgba(0,0,0,.38)}
+/* phones: the glass blur is the heaviest thing to draw while scrolling. Where it sits over a dark page or a small photo
+   it barely shows, so those parts get a fixed tint instead; the header, tabs and the bottom bar keep the real glass */
+@media (max-width:720px){
+ .work .play,.vcard .play,.work .tag,.work .info,.loc .info,.vcard .dur,.reel-meta,figcaption.glass{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(14,16,15,.62)}
+ .price.glass,details.glass,.room-info.glass,.plan.glass,.bform.glass,.contact.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(140deg,color-mix(in srgb,var(--night) 80%,#fff 9%),color-mix(in srgb,var(--night) 92%,#fff 3%))}
+}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:radial-gradient(120% 60% at 85% -10%,rgba(255,255,255,.22),transparent 55%)}
 
@@ -1486,7 +1492,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&navEl.classList.contains('op
 
 /* ---------- theme, per-section look, announcement, tracking ---------- */
 const FONTS={'Readex Pro':'300;500;700','IBM Plex Sans Arabic':'400;500;700','Cairo':'400;600;700','Tajawal':'400;500;700','Almarai':'400;700','Noto Kufi Arabic':'400;500;700','Rubik':'400;500;700','El Messiri':'400;500;700','Changa':'400;500;700','Alexandria':'400;500;700','Baloo Bhaijaan 2':'400;500;700','Reem Kufi':'400;500;700','Lalezar':'400','Lemonada':'400;500;700','Marhey':'400;500;700','Amiri':'400;700','Noto Naskh Arabic':'400;500;700'};
-const loadedFonts=new Set(['Readex Pro','IBM Plex Sans Arabic']);
+const loadedFonts=new Set([...document.querySelectorAll('link[data-font]')].map(l=>l.dataset.font));
 function loadFont(f){if(!f||loadedFonts.has(f)||!(FONTS[f]||/^[A-Za-z0-9 ]{2,40}$/.test(f)))return;loadedFonts.add(f);const l=document.createElement('link');l.rel='stylesheet';
  l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':wght@'+(FONTS[f]||'400;500;700')+'&display=swap';document.head.appendChild(l)}
 function applyTheme(){

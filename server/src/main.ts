@@ -7,11 +7,16 @@ import * as path from 'node:path';
 import { AppModule } from './app.module';
 import { CONFIG } from './common/config';
 import { pics } from './media/pics';
+import { realIp } from './common/real-ip';
 
 async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.set('trust proxy', 1); /* behind Caddy: the visitor's real IP is used for rate limits */
+  app.use(realIp); /* and behind Cloudflare too (see common/real-ip.ts) */
   app.useBodyParser('json', { limit: '64mb' });
+  /* pieces of big uploads arrive as raw bytes (see media.controller.ts) */
+  app.use('/api/media/part', (req: express.Request, res: express.Response, next: express.NextFunction) =>
+    req.path === '/' || req.path === '' ? express.raw({ type: () => true, limit: '60mb' })(req, res, next) : next());
   app.use(cookieParser());
   app.disable('x-powered-by');
 

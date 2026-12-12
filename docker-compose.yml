@@ -35,6 +35,8 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-0}
       BACKUP_DIR: /backups
       OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
+      # 1 = only visits through Cloudflare (turn on after moving the domain there: docs/backend-setup.md)
+      CLOUDFLARE_ONLY: ${CLOUDFLARE_ONLY:-}
     volumes:
       - media:/data/media
       # the daily database copies, so the owner can download one from the dashboard

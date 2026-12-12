@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Post, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import * as fs from 'node:fs';
@@ -30,14 +30,25 @@ function extFor(kind: 'img' | 'video', file: { mimetype: string; originalname: s
 const ALL_EXT = [...ALLOWED.img, ...ALLOWED.video].join('|');
 const SAFE_PATH = new RegExp(`^(img|video)\\/[a-z0-9][a-z0-9-]{0,80}\\.(${ALL_EXT})$`);
 
-for (const k of ['img', 'video']) fs.mkdirSync(path.join(CONFIG.mediaDir, k), { recursive: true });
+for (const k of ['img', 'video', '.parts']) fs.mkdirSync(path.join(CONFIG.mediaDir, k), { recursive: true });
+
+/* Big files come in pieces (Cloudflare's free plan lets no single request over 100 MB through):
+   the dashboard sends 50 MB pieces in order to /api/media/part, each appended to MEDIA_DIR/.parts/<id>,
+   then /api/media/part/done checks the type and moves the file next to the other uploads.
+   A piece sent twice (a retry) is told how much has arrived, so nothing is doubled. Leftovers older than a day are removed. */
+const PARTS = path.join(CONFIG.mediaDir, '.parts');
+const PART_ID = /^[a-f0-9]{16,40}$/;
+const cleanName = (name: string, kind: string) => name.replace(/\.[^.]*$/, '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || kind;
+function sweepParts() {
+  for (const f of fs.readdirSync(PARTS)) { try { const p = path.join(PARTS, f); if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch { /* gone */ } }
+}
+sweepParts(); setInterval(sweepParts, 36e5).unref();
 
 const storage = diskStorage({
   destination: (req, _file, cb) => cb(null, path.join(CONFIG.mediaDir, kindOf(req.query.kind) || 'img')),
   filename: (req, file, cb) => {
     const kind = kindOf(req.query.kind)!, ext = extFor(kind, file);
-    const base = file.originalname.replace(/\.[^.]*$/, '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || kind;
-    cb(null, `${Date.now().toString(36)}-${base}.${ext}`);
+    cb(null, `${Date.now().toString(36)}-${cleanName(file.originalname, kind)}.${ext}`);
   },
 });
 
@@ -69,6 +80,33 @@ export class MediaController {
   upload(@Query('kind') kind: string, @UploadedFile() file?: Express.Multer.File) {
     if (!file || !kindOf(kind)) throw new BadRequestException('no_file');
     return { path: `${kind}/${file.filename}`, url: `media/${kind}/${file.filename}` };
+  }
+
+  /* one piece of a big upload: raw bytes, appended only when `at` matches what has arrived so far */
+  @Post('part') @HttpCode(200) @Admin('media')
+  part(@Query('id') id: string, @Query('at') at: string, @Req() req: any) {
+    if (!PART_ID.test(id || '')) throw new BadRequestException('bad_part');
+    const file = path.join(PARTS, id), have = fs.existsSync(file) ? fs.statSync(file).size : 0;
+    if (Number(at) !== have) throw new ConflictException({ message: 'part_offset', have });
+    const body: Buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!body.length) throw new BadRequestException('no_file');
+    fs.appendFileSync(file, body);
+    return { have: have + body.length };
+  }
+
+  /* all pieces arrived: check the type like a normal upload and move the file into img/ or video/ */
+  @Post('part/done') @HttpCode(200) @Admin('media')
+  partDone(@Body() b: any) {
+    const id = String(b?.id || ''), kind = kindOf(b?.kind), name = String(b?.name || '').slice(0, 200), size = Number(b?.size);
+    if (!PART_ID.test(id) || !kind) throw new BadRequestException('bad_part');
+    const file = path.join(PARTS, id);
+    if (!fs.existsSync(file)) throw new NotFoundException();
+    if (fs.statSync(file).size !== size) throw new BadRequestException('part_size');
+    const ext = extFor(kind, { mimetype: String(b?.type || ''), originalname: name });
+    if (!ext) { fs.unlinkSync(file); throw new BadRequestException('bad_file_type'); }
+    const out = `${Date.now().toString(36)}-${cleanName(name, kind)}.${ext}`;
+    fs.renameSync(file, path.join(CONFIG.mediaDir, kind, out));
+    return { path: `${kind}/${out}`, url: `media/${kind}/${out}` };
   }
 
   /* short video links (vm.tiktok.com/..., fb.watch/..., facebook.com/share/...) -> the full link the page can embed.

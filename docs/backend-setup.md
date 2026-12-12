@@ -183,6 +183,66 @@ cd /opt/carrot && git pull && docker compose up -d --build
   ```
 - من غير الخطوات دي كمان، تقدر تنزّل نسخة قاعدة البيانات بضغطة من الداشبورد: **الفريق** ← **النسخ الاحتياطي** (لصاحب الموقع بس).
 
+## نسخة على Cloudflare R2 (بدل الدرايف أو معاه)
+R2 مجاني لحد **10 جيجا**. لو الفيديوهات المرفوعة أكبر من كده، خلي R2 لقاعدة البيانات بس (تحت).
+
+1. في Cloudflare ← **R2 Object Storage** ← فعّله (بيطلب كارت بس مش بيسحب حاجة في المجاني) ← **Create bucket** باسم `carrot-backups`.
+2. R2 ← **Manage API tokens** ← **Create API token** ← صلاحية **Object Read & Write** على الـ bucket ده بس ← انسخ الـ **Access Key ID** والـ **Secret Access Key** ورابط الـ **S3 endpoint** (شكله `https://<رقم>.r2.cloudflarestorage.com`). دول سر.
+3. على السيرفر (حط قيمك مكان الكلام اللي بين `<>`):
+   ```bash
+   cd /opt/carrot
+   docker run --rm -v /opt/carrot/rclone:/config/rclone rclone/rclone:1.68.2 config create r2 s3 provider=Cloudflare access_key_id=<KEY_ID> secret_access_key=<SECRET> endpoint=<ENDPOINT> acl=private no_check_bucket=true
+   ```
+4. في `/opt/carrot/.env`:
+   ```
+   COMPOSE_PROFILES=offsite
+   OFFSITE_REMOTE=r2:carrot-backups
+   ```
+   وبعدين `docker compose up -d`. نفس اللي فوق: أول نسخة بعد ربع ساعة، والداشبورد بيقول لو شغالة.
+
+## نسخة هوستنجر الأسبوعية (مجانية)
+هوستنجر بيعمل نسخة كاملة من السيرفر كل أسبوع لوحده في خطط الـ VPS.
+1. hPanel ← **VPS** ← **Manage** ← **Backups & Monitoring** (أو **Snapshots & Backups**).
+2. اتأكد إن **Automatic backups / Weekly** شغالة. تقدر كمان تعمل **Snapshot** بإيدك قبل أي تغيير كبير (واحدة في المرة).
+3. الرجوع: من نفس الصفحة ← **Restore**. ده بيرجّع السيرفر كله لحالة اليوم ده (حتى الحجوزات اللي جت بعدها تضيع)، فاستخدمه لو السيرفر باظ خالص بس.
+
+## Cloudflare: حماية من الهجمات (DDoS) وبوابة لبره مصر
+Cloudflare بيبقى قدام السيرفر: الزوار بيكلموه هو، وهو بيمنع الهجمات والبوتات قبل ما توصل.
+
+**1. ضيف الدومين**
+1. dash.cloudflare.com ← **Add a domain** ← `carrot-production.com` ← الخطة **Free**.
+2. هيجيب الـ DNS لوحده. راجع إن فيه: `A` باسم `@` على `179.67.212.21`، و`CNAME` باسم `www` على `@`، و`A` باسم `crm` على نفس الرقم. التلاتة **السحابة برتقاني (Proxied)**. لو فيه سجلات إيميل (`MX`/`TXT`) سيبها زي ما هي.
+3. هيديك اسمين **Nameservers**. في هوستنجر: hPanel ← **Domains** ← الدومين ← **DNS / Nameservers** ← **Change nameservers** ← حط الاسمين. بياخد من دقايق لساعات، وCloudflare يبعتلك إيميل لما يشتغل.
+
+**2. الإعدادات (مرة واحدة)**
+- **SSL/TLS** ← **Full (strict)**. و**Edge Certificates** ← **Always Use HTTPS** شغال.
+- **Speed** ← **Optimization**: سيب **Rocket Loader مقفول** (بيبوّظ الموقع).
+- **Security** ← **Bots** ← **Bot Fight Mode** شغال.
+- **Security** ← **Settings** ← **Security level**: عادي. وقت هجوم حقيقي: شغّل **Under Attack Mode** من الصفحة الرئيسية للدومين، واقفله لما يهدى.
+
+**3. بوابة لأي حد من بره مصر** (Security ← **WAF** ← **Custom rules** ← **Create rule** ← **Edit expression**)
+- الاسم: `برا مصر`، والـ expression (غيّر `<UPTIME_KEY>` لكلمة سر طويلة تختارها):
+  ```
+  (ip.geoip.country ne "EG" and not cf.client.bot and ip.src ne 179.67.212.21 and not any(http.request.headers["x-uptime"][*] eq "<UPTIME_KEY>"))
+  ```
+- Action: **Managed Challenge**. ← **Deploy**.
+- `cf.client.bot` بيعدّي جوجل وفيسبوك وواتساب (عشان البحث ومعاينة اللينكات)، ورقم السيرفر بيعدّي عشان الموقع بيبعت الحجوزات للـ CRM.
+- نفس كلمة السر حطها في GitHub ← الريبو ← **Settings** ← **Secrets and variables** ← **Actions** ← **New repository secret** باسم `UPTIME_KEY`، عشان فحص «الموقع شغال؟» (بيجي من بره مصر) يعدّي.
+
+**4. حد للطلبات** (Security ← WAF ← **Rate limiting rules** ← Create rule، المجاني بيسمح بواحدة)
+- If: **URI Path** ← **starts with** ← `/api/`
+- **Same IP**: أكتر من `100` طلب في `10 seconds` ← **Block** لمدة `10 seconds`.
+- ده فوق الحدود اللي في السيرفر نفسه (300 في الدقيقة لكل زائر، 10 محاولات دخول كل ربع ساعة، 6 حجوزات كل 10 دقايق).
+
+**5. اقفل الباب الخلفي** (بعد ما الموقع يفتح كويس من Cloudflare)
+رقم السيرفر معروف، فأي حد يقدر يكلمه مباشرة ويعدّي Cloudflare. السطر ده بيخلي الموقع يرفض أي زيارة مش جاية من Cloudflare:
+```bash
+cd /opt/carrot && echo 'CLOUDFLARE_ONLY=1' >> .env && docker compose up -d
+```
+للرجوع: امسح السطر من `.env` وكرر `docker compose up -d`.
+
+**رفع الفيديوهات الكبيرة:** Cloudflare المجاني مش بيعدّي ملف أكبر من 100 ميجا مرة واحدة، فالداشبورد بيقسّم أي ملف أكبر من 90 ميجا لقطع 50 ميجا ويجمّعها على السيرفر. مفيش حاجة تعملها.
+
 ## ربط نظام المبيعات (CRM)
 كل طلب جديد من فورم الحجز أو صفحة الإيجنسيز بيروح لوحده لنظام المبيعات، والطلب بيفضل في «الحجوزات» كمان.
 1. افتح الـ CRM (crm.carrot-production.com) ← **الإعدادات ← استقبال العملاء**، فعّل الاستقبال، وانسخ لينك الـ Webhook.

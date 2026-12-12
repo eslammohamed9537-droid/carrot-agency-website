@@ -45,5 +45,36 @@ export function withSeo(html: string, C: any, origin: string, page?: SeoPage): s
   const a = html.indexOf('<!--seo'), b = html.indexOf('<!--/seo-->');
   if (a < 0 || b < a) return html;
   const start = html.indexOf('-->', a) + 3;
-  return html.slice(0, start) + '\n' + seoBlock(C, origin, page) + '\n' + html.slice(b);
+  let out = html.slice(0, start) + '\n' + seoBlock(C, origin, page) + (page ? '' : heroPreload(C)) + '\n' + html.slice(b);
+  if (!page) out = themeFonts(out, C);
+  return out;
+}
+
+/* Speed: the first hero picture starts downloading with the page instead of after the script has drawn it
+   (same light copies and widths the page asks for: 2000 wide above 900 px, else 1600). */
+const LIGHT = /^(?:media\/)?img\/[A-Za-z0-9][\w.-]*\.(?:jpe?g|png|webp)$/i;
+function heroPreload(C: any): string {
+  const hero = C?.sections?.hero;
+  if (!hero || hero.visible === false || !(C.order || []).includes('hero')) return '';
+  const first = (hero.shots || []).find((s: any) => s && !s.hidden);
+  const img = first && typeof first.img === 'string' ? first.img : '';
+  if (!img || (first.video && !/youtu/.test(first.video))) return '';
+  if (!LIGHT.test(img)) return `\n<link rel="preload" as="image" href="${esc(img)}" fetchpriority="high">`;
+  return `\n<link rel="preload" as="image" href="t/1600/${esc(img)}" media="(max-width: 900px)" fetchpriority="high">` +
+    `\n<link rel="preload" as="image" href="t/2000/${esc(img)}" media="(min-width: 901px)" fetchpriority="high">`;
+}
+
+/* Speed: only the theme's two fonts are downloaded (the page's built-in links are for the default fonts).
+   Each link is written exactly as the page's loadFont() would, so nothing is fetched twice. */
+function themeFonts(html: string, C: any): string {
+  const a = html.indexOf('<!--fonts'), b = html.indexOf('<!--/fonts-->');
+  if (a < 0 || b < a) return html;
+  const weights: Record<string, string> = {};
+  const list = /const FONTS=\{([^}]*)\}/.exec(html);
+  if (list) for (const m of list[1].matchAll(/'([^']+)':'([^']+)'/g)) weights[m[1]] = m[2];
+  const t = C?.theme || {}, clean = (v: unknown) => String(v || '').trim().replace(/[^A-Za-z0-9 ]/g, '');
+  const fonts = [...new Set([clean(t.headingFontCustom) || t.headingFont || 'Readex Pro', clean(t.bodyFontCustom) || t.bodyFont || 'IBM Plex Sans Arabic'])]
+    .filter(f => typeof f === 'string' && (weights[f] || /^[A-Za-z0-9 ]{2,40}$/.test(f)));
+  const links = fonts.map(f => `<link rel="stylesheet" data-font="${esc(f)}" href="https://fonts.googleapis.com/css2?family=${esc(f.replace(/ /g, '+'))}:wght@${esc(weights[f] || '400;500;700')}&display=swap">`).join('');
+  return html.slice(0, html.indexOf('-->', a) + 3) + links + html.slice(b);
 }

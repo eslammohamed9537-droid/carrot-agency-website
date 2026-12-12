@@ -246,6 +246,25 @@ test('media: upload, list, refuse wrong types, delete', async () => {
   assert.equal((await writer.call('DELETE', '/api/media?path=' + encodeURIComponent(up.data.path))).status, 204);
 });
 
+test('media: big files arrive in pieces, in order, and only as pictures or videos', async () => {
+  const id = 'ab'.repeat(12), bytes = Buffer.from('0123456789'.repeat(1000));
+  const part = (who, at, buf, pid = id) => fetch(API + `/api/media/part?id=${pid}&at=${at}`, { method: 'POST', headers: { cookie: who.cookie, 'content-type': 'application/octet-stream' }, body: buf });
+  assert.equal((await part(desk, 0, bytes.subarray(0, 4000))).status, 403, 'needs the media permission');
+  assert.equal((await part(writer, 0, bytes.subarray(0, 4000), '../x')).status, 400, 'bad id');
+  assert.equal((await part(writer, 0, bytes.subarray(0, 4000))).status, 200);
+  const twice = await part(writer, 0, bytes.subarray(0, 4000));
+  assert.equal(twice.status, 409, 'a repeated piece is not added again'); assert.equal((await twice.json()).have, 4000);
+  assert.equal((await part(writer, 4000, bytes.subarray(4000))).status, 200);
+  assert.equal((await writer.call('POST', '/api/media/part/done', { id, kind: 'video', name: 'Big Reel.mp4', type: 'video/mp4', size: 9999 })).data.message, 'part_size');
+  const done = await writer.call('POST', '/api/media/part/done', { id, kind: 'video', name: 'Big Reel.mp4', type: 'video/mp4', size: bytes.length });
+  assert.equal(done.status, 200); assert.match(done.data.url, /^media\/video\/[a-z0-9]+-big-reel\.mp4$/);
+  const got = await fetch(API + '/' + done.data.url); assert.equal(Buffer.from(await got.arrayBuffer()).equals(bytes), true, 'the pieces joined back exactly');
+  const id2 = 'cd'.repeat(12);
+  assert.equal((await part(writer, 0, Buffer.from('<script>alert(1)</script>'), id2)).status, 200);
+  assert.equal((await writer.call('POST', '/api/media/part/done', { id: id2, kind: 'img', name: 'x.html', type: 'text/html', size: 25 })).data.message, 'bad_file_type');
+  await writer.call('DELETE', '/api/media?path=' + encodeURIComponent(done.data.path));
+});
+
 test('team: last owner kept, removal ends sessions, reset links, password change', async () => {
   const meId = (await owner.call('GET', '/api/auth/me')).data.id;
   assert.equal((await owner.call('PATCH', '/api/team/admins/' + meId, { role: 'member' })).data.message, 'last_owner');
@@ -336,4 +355,18 @@ test('sales CRM: owner sets the link, new requests are sent on, failures can be 
     assert.equal(got.length, n);
     await owner.call('PUT', '/api/crm', { on: false });
   } finally { crm.close(); }
+});
+
+/* last: it uses up this address's login tries */
+test('rate limits: a made-up Cloudflare header from outside Cloudflare changes nothing', async () => {
+  const { fromCloudflare } = await import('../dist/common/real-ip.js');
+  assert.equal(fromCloudflare('104.16.1.1'), true); assert.equal(fromCloudflare('::ffff:172.64.0.9'), true); assert.equal(fromCloudflare('2606:4700::1'), true);
+  assert.equal(fromCloudflare('127.0.0.1'), false); assert.equal(fromCloudflare('41.33.1.1'), false); assert.equal(fromCloudflare('nonsense'), false);
+  /* the test calls come from 127.0.0.1, so a fake header must not give each call a fresh address */
+  let refused = false;
+  for (let i = 0; i < 12 && !refused; i++) {
+    const r = await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '9.9.9.' + i }, body: JSON.stringify({ email: 'nobody@test.local', password: 'x'.repeat(8) }) });
+    refused = r.status === 429;
+  }
+  assert.equal(refused, true, 'still limited');
 });

@@ -66,6 +66,7 @@ model ContentVersion {
   savedAt      DateTime @map("saved_at")
   savedByEmail String?  @map("saved_by_email")
 
+  @@index([savedAt])
   @@map("content_versions")
 }
 
@@ -105,6 +106,7 @@ model Booking {
   @@index([phone, createdAt])
   @@index([createdAt])
   @@index([followUpAt])
+  @@index([status])
   @@map("bookings")
 }
 
@@ -118,6 +120,7 @@ model PushSub {
   auth      String
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([userId])
   @@map("push_subs")
 }
 
