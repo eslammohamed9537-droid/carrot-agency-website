@@ -14,3 +14,23 @@ www.{$DOMAIN} {
 {$OLD_DOMAIN}, www.{$OLD_DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }
+
+# Sales CRM (/opt/crm) — اتضاف من غير ما يغيّر حاجة في الموقع. لو عايز تشيله امسح البلوك ده واعمل reload.
+crm.carrot-production.com {
+	encode zstd gzip
+	header -Server
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy crm:3000
+}
+
+# مهام الشركاء (/opt/tasks، https://tasks.carrot-production.com) — اتضاف من غير ما يغيّر حاجة في الموقع. لو عايز تشيله امسح البلوك ده واعمل reload.
+tasks.carrot-production.com {
+	encode zstd gzip
+	header -Server
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy tasks:3000
+}
