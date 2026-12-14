@@ -90,6 +90,7 @@ export class MediaController {
     if (Number(at) !== have) throw new ConflictException({ message: 'part_offset', have });
     const body: Buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     if (!body.length) throw new BadRequestException('no_file');
+    if (CONFIG.maxUploadMb && have + body.length > CONFIG.maxUploadMb * 1024 * 1024) { fs.rmSync(file, { force: true }); throw new BadRequestException('too_big'); }
     fs.appendFileSync(file, body);
     return { have: have + body.length };
   }

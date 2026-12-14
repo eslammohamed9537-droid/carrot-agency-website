@@ -1,11 +1,11 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpException, MessageEvent, NotFoundException, Param, ParseIntPipe, Patch, Post, Sse } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpException, MessageEvent, NotFoundException, Param, ParseIntPipe, Patch, Post, Req, Sse } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Observable, Subject, interval, map, merge } from 'rxjs';
+import { Observable, Subject, concatMap, filter, interval, map, merge, takeUntil } from 'rxjs';
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Booking } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { isObj, optStr } from '../common/util';
-import { Admin, CurrentMe } from '../auth/auth.guard';
+import { Admin, COOKIE, CurrentMe, loadMe } from '../auth/auth.guard';
 import { can, type Me } from '../auth/perms';
 import { PushService } from '../push/push';
 import { CrmService } from '../crm/crm';
@@ -46,6 +46,8 @@ function cleanFrom(v: unknown) {
 interface Entry { id: string; at: string; by: string; t: 'note' | 'status' | 'follow' | 'assign' | 'edit' | 'created' | 'lost' | 'from' | 'price' | 'deposit'; text?: string; from?: string | null; to?: string | null }
 const entry = (me: Me, t: Entry['t'], more: Partial<Entry> = {}): Entry => ({ id: randomUUID().slice(0, 8), at: new Date().toISOString(), by: me.email, t, ...more });
 const KEEP_LOG = 500;
+/* how often an open live stream checks the person may still see bookings (shorter only in the tests) */
+const STREAM_CHECK = +(process.env.STREAM_CHECK_MS || 25_000);
 
 /* what the team may correct in a request; [field in the API, column, longest] */
 const DETAILS = [['name', 'name', 80], ['phone', 'phone', 20], ['service', 'service', 200], ['location', 'location', 200],
@@ -132,12 +134,15 @@ export class BookingsController {
   }
 
   /* Server-Sent Events: the dashboard keeps this open and gets each change as it happens */
+  /* access is checked again every 25 s, so someone removed (or no longer allowed) stops getting requests */
   @Sse('stream') @Admin('bookings_view')
-  stream(): Observable<MessageEvent> {
+  stream(@Req() req: any): Observable<MessageEvent> {
+    const cookie = req.cookies?.[COOKIE];
+    const allowed = async () => { const me = await loadMe(this.db, cookie).catch(() => null); return !!me && me !== 'not_admin' && can(me, 'bookings_view'); };
     return merge(
       this.events.pipe(map(e => ({ data: e }) as MessageEvent)),
-      interval(25_000).pipe(map(() => ({ type: 'ping', data: '' }) as MessageEvent)),
-    );
+      interval(STREAM_CHECK).pipe(map(() => ({ type: 'ping', data: '' }) as MessageEvent)),
+    ).pipe(takeUntil(interval(STREAM_CHECK).pipe(concatMap(allowed), filter(ok => !ok))));
   }
 
   /* change one booking with its row locked, so two people writing at once both keep their lines */

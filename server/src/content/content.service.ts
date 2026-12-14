@@ -44,6 +44,7 @@ export class ContentService {
       const old = await tx.siteContent.findUnique({ where: { id: 1 } });
       const denied = deniedArea(me, old?.content, content);
       if (denied === 'first_publish') throw new ForbiddenException('no_perm:first_publish');
+      if (denied === 'script_link') throw new BadRequestException('script_link');
       if (denied) throw new ForbiddenException('no_perm:' + denied);
       if (old) {
         await tx.contentVersion.create({ data: { content: old.content as any, savedAt: old.updatedAt, savedByEmail: old.updatedByEmail } });

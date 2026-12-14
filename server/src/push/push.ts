@@ -57,6 +57,9 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
+/* browsers' own push services only (Chrome/Android, Apple, Firefox, Windows), so the server never posts anywhere else */
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+const pushHost = (u: string) => { try { const x = new URL(u); return x.protocol === 'https:' && (PUSH_HOSTS.test(x.hostname) || x.hostname === process.env.PUSH_TEST_HOST); /* the tests use a dead local address */ } catch { return false; } };
 const str = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
 
 @Controller('api/push')
@@ -70,7 +73,7 @@ export class PushController {
   @Post('subscribe') @HttpCode(200) @Admin('bookings_view')
   async subscribe(@CurrentMe() me: Me, @Body() b: any) {
     const endpoint = str(b?.endpoint, 1000), p256dh = isObj(b?.keys) ? str(b.keys.p256dh, 200) : null, auth = isObj(b?.keys) ? str(b.keys.auth, 100) : null;
-    if (!endpoint || !/^https:\/\//.test(endpoint) || !p256dh || !auth) throw new BadRequestException('bad_subscription');
+    if (!endpoint || !p256dh || !auth || !pushHost(endpoint)) throw new BadRequestException('bad_subscription');
     await this.db.pushSub.upsert({ where: { endpoint }, update: { userId: me.id, p256dh, auth }, create: { userId: me.id, endpoint, p256dh, auth } });
     return { ok: true };
   }

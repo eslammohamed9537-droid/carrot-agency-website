@@ -914,6 +914,8 @@ const ROLE_PRESETS = {
 };
 const NO_PERM = { design: 'التصميم', site: 'البيانات العامة', agencies: 'صفحة الإيجنسيز', structure: 'ترتيب الأقسام وإضافتها وإخفاؤها', media: 'الصور والفيديوهات', versions: 'النسخ القديمة', owner: 'الفريق', bookings_view: 'الحجوزات', bookings_manage: 'تغيير حالة الحجوزات', bookings_delete: 'مسح الحجوزات', first_publish: 'النشر أول مرة (صاحب الموقع بس)', owner_code: 'الأكواد الإضافية (صاحب الموقع بس)' };
 function permError(msg) {
+  if (msg === 'script_link') return 'فيه لينك بيبدأ بـ javascript: (أو زيه) ومينفعش يتحفظ لأنه ممكن يشغّل كود. غيّره للينك عادي يبدأ بـ https://';
+  if (msg === 'no_perm:owner_code') return 'الكود (كود الهيد/البودي وقسم HTML) بيعدّله صاحب الموقع بس.';
   const m = /no_perm:(\w+)(?::(.+))?/.exec(msg || ''); if (!m) return null;
   if (m[1] === 'section') return 'مش عندك صلاحية تعدّل قسم "' + (C.sections[m[2]] ? nameOf(m[2]) : m[2]) + '".';
   return 'مش عندك صلاحية تعدّل ' + (NO_PERM[m[1]] || m[1]) + '.';

@@ -14,7 +14,7 @@ fs.writeFileSync(path.join(backups, 'carrot-2026-12-08.sql.gz'), 'fake dump'); f
 const db = await PGlite.create(), pg = new PGLiteSocketServer({ db, port: 54329, host: '127.0.0.1', maxConnections: 20 });
 await pg.start();
 const env = { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&connection_limit=1&pool_timeout=30&pgbouncer=true',
-  SESSION_SECRET: 'test-only-secret-test-only-secret-1234', COOKIE_SECURE: 'false', SITE_DIR: path.join(root, '..'), MEDIA_DIR: media, BACKUP_DIR: backups, PORT: '3100', API: 'http://localhost:3100' };
+  SESSION_SECRET: 'test-only-secret-test-only-secret-1234', COOKIE_SECURE: 'false', SITE_DIR: path.join(root, '..'), MEDIA_DIR: media, BACKUP_DIR: backups, PORT: '3100', STREAM_CHECK_MS: '1000', PUSH_TEST_HOST: '127.0.0.1', API: 'http://localhost:3100' };
 /* async on purpose: the database lives in this process */
 const run = (cmd, args) => new Promise(res => spawn(cmd, args, { cwd: root, env, stdio: 'inherit' }).on('exit', res));
 let code = await run('npm', ['run', 'build']) || await run('npx', ['prisma', 'migrate', 'deploy']);

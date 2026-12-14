@@ -8,16 +8,25 @@ import { AppModule } from './app.module';
 import { CONFIG } from './common/config';
 import { pics } from './media/pics';
 import { realIp } from './common/real-ip';
+import { readSession } from './common/crypto';
+import { COOKIE } from './auth/auth.guard';
 
 async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.set('trust proxy', 1); /* behind Caddy: the visitor's real IP is used for rate limits */
   app.use(realIp); /* and behind Cloudflare too (see common/real-ip.ts) */
-  app.useBodyParser('json', { limit: '64mb' });
-  /* pieces of big uploads arrive as raw bytes (see media.controller.ts) */
-  app.use('/api/media/part', (req: express.Request, res: express.Response, next: express.NextFunction) =>
-    req.path === '/' || req.path === '' ? express.raw({ type: () => true, limit: '60mb' })(req, res, next) : next());
   app.use(cookieParser());
+  /* Request bodies are read into memory, so a big one is only accepted from someone signed in
+     (the cookie's signature is checked here; the full check is the guard's): saving the site content
+     and the pieces of big uploads (raw bytes, see media.controller.ts). Everything else, the public
+     booking form included, may send at most 1 MB. */
+  const signed = (req: express.Request) => !!readSession(req.cookies?.[COOKIE]);
+  const bigJson = express.json({ limit: '64mb' }), smallJson = express.json({ limit: '1mb' });
+  const pieces = express.raw({ type: () => true, limit: '60mb' });
+  app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path === '/api/media/part') return signed(req) ? pieces(req, res, next) : res.status(401).json({ message: 'not_signed_in' });
+    return (req.path === '/api/content' && req.method === 'PUT' && signed(req) ? bigJson : smallJson)(req, res, next);
+  });
   app.disable('x-powered-by');
 
   /* same security headers as the _headers file used for static hosts */

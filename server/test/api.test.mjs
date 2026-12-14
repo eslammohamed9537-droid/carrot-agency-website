@@ -151,6 +151,54 @@ test('booking form: validation, honeypot, per-phone limit', async () => {
   assert.equal((await anon.call('POST', '/api/bookings', { name: 'Mona', phone: '01011112222' })).status, 429, '4th from the same phone in an hour');
 });
 
+test('security: page code only from owners, no script links, small public bodies, real push services only', async () => {
+  const b = await owner.call('POST', '/api/team/invites', { email: 'builder@test.local', perms: { structure: true, site: true, sections: ['*'] } });
+  const builder = client();
+  assert.equal((await builder.call('POST', '/api/auth/join', { token: b.data.token, password: 'builder-pass-1' })).status, 200);
+  const now = async () => (await owner.call('GET', '/api/content')).data.content;
+  const put = (who, c) => who.call('PUT', '/api/content', { content: c });
+  /* a member who may add and edit sections still cannot put code into the page */
+  let c = await now(); c.sections['html-1'] = { type: 'html', visible: true, title: { ar: 'H' }, code: { ar: '<img src=x onerror=alert(1)>' } }; c.order.push('html-1');
+  assert.equal((await put(builder, c)).data.message, 'no_perm:owner_code', 'new html section with code');
+  c.sections['html-1'].code = { ar: '' };
+  assert.equal((await put(builder, c)).status, 200, 'an empty html section is fine');
+  c = await now(); c.sections['html-1'].code = { ar: '<b>x</b>' };
+  assert.equal((await put(builder, c)).data.message, 'no_perm:owner_code', 'editing html code');
+  assert.equal((await put(owner, c)).status, 200, 'the owner can');
+  c = await now(); c.sections['html-1'].title = { ar: 'H2' };
+  assert.equal((await put(builder, c)).status, 200, 'the title of that section is still editable');
+  c = await now(); c.sections.faq.type = 'html'; c.sections.faq.code = { ar: '<svg onload=alert(1)>' };
+  assert.equal((await put(builder, c)).data.message, 'no_perm:owner_code', 'turning a section into html');
+  /* links that run code when clicked */
+  for (const bad of ['javascript:alert(1)', ' JaVa\tScRiPt:fetch(1)', 'data:text/html,<script>1</script>']) {
+    c = await now(); c.site.footerLinks = [{ label: { ar: 'x' }, link: bad }];
+    assert.equal((await put(builder, c)).data.message, 'script_link', bad);
+    assert.equal((await put(owner, c)).data.message, 'script_link', 'owners too: ' + bad);
+  }
+  c = await now(); c.site.footerLinks = [{ label: { ar: 'x' }, link: 'https://example.com/javascript:ok' }];
+  assert.equal((await put(builder, c)).status, 200, 'a normal link');
+  /* big bodies only from signed-in people */
+  const big = JSON.stringify({ name: 'Big Body', phone: '01000000000', message: 'x'.repeat(2_000_000) });
+  assert.equal((await fetch(API + '/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: big })).status, 413, 'public 2 MB body refused');
+  assert.equal((await fetch(API + '/api/media/part?id=' + 'ef'.repeat(12) + '&at=0', { method: 'POST', body: Buffer.alloc(1000) })).status, 401, 'pieces need a session before they are read');
+  /* notifications go to browser push services only */
+  const keys = { p256dh: 'BOr' + 'a'.repeat(80), auth: 'abcdefghijklmnop' };
+  assert.equal((await owner.call('POST', '/api/push/subscribe', { endpoint: 'https://evil.example/hook', keys })).status, 400);
+  assert.equal((await owner.call('POST', '/api/push/subscribe', { endpoint: 'https://fcm.googleapis.com.evil.example/x', keys })).status, 400);
+  /* someone removed stops getting live requests */
+  const bid = (await builder.call('GET', '/api/auth/me')).data.id;
+  assert.equal((await owner.call('PATCH', '/api/team/admins/' + bid, { perms: { bookings: 'view' } })).status, 200);
+  const ctl = new AbortController(), r = await fetch(API + '/api/bookings/stream', { headers: { cookie: builder.cookie }, signal: ctl.signal });
+  assert.equal(r.status, 200);
+  assert.equal((await owner.call('DELETE', '/api/team/admins/' + bid)).status, 204);
+  const reader = r.body.getReader(), t0 = Date.now(); let done = false;
+  while (!done && Date.now() - t0 < 5000) done = (await reader.read()).done;
+  ctl.abort();
+  assert.equal(done, true, 'the stream closed after the removal');
+  c = await now(); delete c.sections['html-1']; c.order = c.order.filter(x => x !== 'html-1'); c.site.footerLinks = [];
+  assert.equal((await put(owner, c)).status, 200);
+});
+
 test('bookings: view, manage, delete, live stream', async () => {
   const list = await desk.call('GET', '/api/bookings');
   assert.equal(list.data.length, 4, 'honeypot booking was not stored');
