@@ -30,7 +30,7 @@ tasks.carrot-production.com {
 	encode zstd gzip
 	header -Server
 	request_body {
-		max_size 20MB
+		max_size 100MB
 	}
 	reverse_proxy tasks:3000
 }
