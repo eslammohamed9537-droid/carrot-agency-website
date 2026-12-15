@@ -45,3 +45,24 @@ teacher-planet.com {
 www.teacher-planet.com {
 	redir https://teacher-planet.com{uri} permanent
 }
+
+# Teacher Planet system (/opt/tp-system، https://system.teacher-planet.com) — سيستم لوحده في كونتينرات وداتابيز وشبكة لوحده، واتضاف من غير ما يغيّر حاجة في الموقع. لو عايز تشيله امسح البلوك ده واعمل reload.
+system.teacher-planet.com {
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+	}
+	# uploads can be large videos
+	request_body {
+		max_size 1100MB
+	}
+	reverse_proxy tp-system:3000 {
+		# keep live chat / meeting streams open
+		flush_interval -1
+		transport http {
+			read_timeout 0
+		}
+	}
+}
