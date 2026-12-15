@@ -34,3 +34,14 @@ tasks.carrot-production.com {
 	}
 	reverse_proxy tasks:3000
 }
+
+# Teacher Planet (/opt/teacher-planet، https://teacher-planet.com) — موقع لوحده في كونتينرات وداتابيز لوحده، واتضاف من غير ما يغيّر حاجة في الموقع. لو عايز تشيله امسح البلوكين دول واعمل reload.
+teacher-planet.com {
+	encode zstd gzip
+	header -Server
+	reverse_proxy teacher-planet:3000
+}
+
+www.teacher-planet.com {
+	redir https://teacher-planet.com{uri} permanent
+}
