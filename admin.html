@@ -1350,7 +1350,9 @@ async function gallery(kind,onPick){
    iPhone HEIC/HEIF -> JPEG (heic2any), TIFF -> PNG (UTIF). Everything else (PNG, JPG, WebP, GIF, SVG, AVIF, BMP...)
    keeps its format, size and quality. Used by both upload paths. */
 const HEIC_LIB='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',TIFF_LIB='https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js';
-const loadOnce=src=>window['_ld_'+src]||(window['_ld_'+src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('مقدرتش أحمّل محوّل الصور. اتأكد من النت.'));document.head.appendChild(s)}));
+/* the exact files that were checked: a changed file on the CDN is refused by the browser */
+const SRI={[HEIC_LIB]:'sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL',[TIFF_LIB]:'sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF'};
+const loadOnce=src=>window['_ld_'+src]||(window['_ld_'+src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;if(SRI[src]){s.integrity=SRI[src];s.crossOrigin='anonymous'}s.onload=res;s.onerror=()=>rej(new Error('مقدرتش أحمّل محوّل الصور. اتأكد من النت.'));document.head.appendChild(s)}));
 const IMG_ACCEPT='image/*,.heic,.heif,.avif,.bmp,.tif,.tiff,.ico,.svg,.png,.jpg,.jpeg,.webp,.gif';
 async function prepareImage(file){
  const ext=(file.name.split('.').pop()||'').toLowerCase(),type=(file.type||'').toLowerCase(),base=file.name.replace(/\.[^.]*$/,'')||'image';

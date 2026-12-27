@@ -36,5 +36,5 @@ export async function loadMe(db: PrismaService, cookie: string | undefined): Pro
   const u = await db.user.findUnique({ where: { id: s.uid }, include: { admin: true } });
   if (!u || u.tokenVersion !== s.v) return null;
   if (!u.admin) return 'not_admin';
-  return { id: u.id, email: u.email, role: u.admin.role as Me['role'], perms: (u.admin.perms || {}) as Perms };
+  return { id: u.id, email: u.email, role: u.admin.role as Me['role'], perms: (u.admin.perms || {}) as Perms, totp: u.totpOn };
 }

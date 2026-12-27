@@ -16,11 +16,11 @@ export class TeamController {
   @Get()
   async list() {
     const [admins, invites] = await Promise.all([
-      this.db.admin.findMany({ include: { user: { select: { email: true } } }, orderBy: { createdAt: 'asc' } }),
+      this.db.admin.findMany({ include: { user: { select: { email: true, totpOn: true } } }, orderBy: { createdAt: 'asc' } }),
       this.db.invite.findMany({ orderBy: { createdAt: 'asc' } }),
     ]);
     return {
-      admins: admins.map(a => ({ user_id: a.userId, email: a.user.email, role: a.role, perms: a.perms, created_at: a.createdAt })),
+      admins: admins.map(a => ({ user_id: a.userId, email: a.user.email, role: a.role, perms: a.perms, totp: a.user.totpOn, created_at: a.createdAt })),
       invites: invites.map(i => ({ email: i.email, role: i.role, perms: i.perms, invited_by: i.invitedBy, created_at: i.createdAt, expires_at: i.expiresAt })),
     };
   }
@@ -78,6 +78,15 @@ export class TeamController {
       /* ends any session they still have open */
       await tx.user.update({ where: { id }, data: { tokenVersion: { increment: 1 } } });
     });
+  }
+
+  /* a member lost their phone: turn their two-step login off (they turn it on again themselves). Not for yourself: that needs your password */
+  @Post('admins/:id/2fa-off') @HttpCode(200)
+  async twoStepOff(@CurrentMe() me: Me, @Param('id', ParseUUIDPipe) id: string) {
+    if (id === me.id) throw new BadRequestException('use_own_2fa');
+    const r = await this.db.user.updateMany({ where: { id, admin: { isNot: null } }, data: { totpOn: false, totpSecret: null, totpCodes: [], tokenVersion: { increment: 1 } } });
+    if (!r.count) throw new NotFoundException();
+    return { ok: true };
   }
 
   /* a one-time link to set a new password, for a member who forgot theirs */

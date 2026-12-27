@@ -11,6 +11,12 @@ import { realIp } from './common/real-ip';
 import { readSession } from './common/crypto';
 import { COOKIE } from './auth/auth.guard';
 
+/* the dashboard runs only its own scripts and the two picture converters, and talks only to this server
+   ('unsafe-eval' is for the iPhone picture converter, which builds its code as it runs) */
+const ADMIN_CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/ https://cdn.jsdelivr.net/npm/utif@3.1.0/",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' data: https://fonts.gstatic.com", "img-src 'self' data: blob: https:", "media-src 'self' blob: https:",
+  "connect-src 'self' blob:", "worker-src 'self' blob:", "frame-src 'self' https:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", 'upgrade-insecure-requests'].join('; ');
+
 async function main() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.set('trust proxy', 1); /* behind Caddy: the visitor's real IP is used for rate limits */
@@ -28,6 +34,15 @@ async function main() {
     return (req.path === '/api/content' && req.method === 'PUT' && signed(req) ? bigJson : smallJson)(req, res, next);
   });
   app.disable('x-powered-by');
+  /* Changes are accepted only from this site's own pages. The login cookie is SameSite=Strict already, but the
+     other systems on our subdomains (crm., tasks.) count as the same site, so a hole in one must not reach here. */
+  app.use('/api', (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    const from = req.get('sec-fetch-site'), o = req.get('origin');
+    let ok = !from || from === 'same-origin' || from === 'none';
+    if (ok && o) try { ok = new URL(o).host === req.get('host'); } catch { ok = false; }
+    return ok ? next() : res.status(403).json({ message: 'cross_site' });
+  });
 
   /* same security headers as the _headers file used for static hosts */
   app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -36,6 +51,14 @@ async function main() {
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       'X-Frame-Options': 'SAMEORIGIN',
+      /* the site is only ever reached over HTTPS (Caddy); browsers remember that for a year */
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+      /* no other site may frame the pages, no plugins, no <base> tricks, forms only to this site.
+         Scripts and pictures are not restricted here: the page uses inline code, Google fonts,
+         YouTube/Drive players, Analytics and the Pixel, and the owner's own head code. */
+      'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests",
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'X-Permitted-Cross-Domain-Policies': 'none',
     });
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
     next();
@@ -53,7 +76,7 @@ async function main() {
   for (const f of ['admin.html', 'admin-cloud.js']) {
     app.use('/' + f, (req: express.Request, res: express.Response, next: express.NextFunction) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-      res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).sendFile(site(f));
+      res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': ADMIN_CSP }).sendFile(site(f));
     });
   }
   /* the dashboard's notification worker and its home-screen app file */

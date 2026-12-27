@@ -50,6 +50,13 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     return sent;
   }
 
+  /* to one person's own devices, whatever they may see (security alerts) */
+  async toUser(userId: string, n: Note) {
+    if (!this.ready) return;
+    const subs = await this.db.pushSub.findMany({ where: { userId } });
+    await Promise.all(subs.map(s => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(n), { TTL: 24 * 3600, urgency: 'high' }).catch(() => {})));
+  }
+
   async followUps() {
     const now = new Date(), from = this.checked; this.checked = now;
     const due = await this.db.booking.findMany({ where: { followUpAt: { gt: from, lte: now }, status: { notIn: ['done', 'cancelled'] } }, take: 50 });

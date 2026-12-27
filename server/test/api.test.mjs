@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createHmac } from 'node:crypto';
 
 const API = process.env.API || 'http://localhost:3100';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +20,7 @@ function client() {
     let payload = body;
     if (body !== undefined && !(body instanceof FormData)) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
     const r = await fetch(API + p, { method, headers, body: payload });
-    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    const sc = r.headers.getSetCookie().find(c => c.startsWith('carrot_session=')); if (sc) cookie = sc.split(';')[0];
     const text = await r.text(); let data = text; try { data = JSON.parse(text); } catch {}
     return { status: r.status, data };
   };
@@ -417,4 +418,66 @@ test('rate limits: a made-up Cloudflare header from outside Cloudflare changes n
     refused = r.status === 429;
   }
   assert.equal(refused, true, 'still limited');
+});
+
+/* the code an authenticator app would show, worked out on its own here */
+function appCode(secret, shift = 0) {
+  let bits = ''; for (const c of secret) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map(x => parseInt(x, 2))), n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + shift));
+  const h = createHmac('sha1', key).update(n).digest(), o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+/* each visitor gets an address of their own, so the per-address limit does not hide what is tested */
+let ipn = 0; const from = () => ({ headers: { 'x-forwarded-for': '203.0.113.' + (++ipn) } });
+
+test('requests: changes only from this site, the dashboard page is locked down', async () => {
+  const send = headers => owner.call('POST', '/api/push/unsubscribe', {}, { headers });
+  assert.equal((await send({})).status, 200);
+  assert.equal((await send({ 'sec-fetch-site': 'same-origin', origin: API })).status, 200);
+  for (const h of [{ 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'cross-site' }, { origin: 'https://crm.carrot-production.com' }, { origin: 'null' }])
+    assert.equal((await send(h)).data.message, 'cross_site', JSON.stringify(h));
+  const csp = (await fetch(API + '/admin.html')).headers.get('content-security-policy');
+  assert.match(csp, /connect-src 'self' blob:/); assert.match(csp, /frame-ancestors 'none'/); assert.doesNotMatch(csp.match(/script-src[^;]*/)[0], /https:(\s|$)|\*/);
+});
+
+test('two-step login: setup, codes work once, spare codes, links never skip it, owner can turn it off for a member', async () => {
+  const inv = await owner.call('POST', '/api/team/invites', { email: 'two@test.local', perms: {} }), two = client(), PW = 'two-step-pass-1';
+  assert.equal((await two.call('POST', '/api/auth/join', { token: inv.data.token, password: 'nine-char' }, from())).data.message, 'weak_password');
+  await two.call('POST', '/api/auth/join', { token: inv.data.token, password: PW }, from());
+  const old = client(); old.cookie = two.cookie;
+  assert.equal((await two.call('GET', '/api/auth/me')).data.totp, false);
+  assert.equal((await two.call('POST', '/api/auth/2fa/setup', { password: 'wrong-wrong-1' }, from())).status, 400);
+  const s = await two.call('POST', '/api/auth/2fa/setup', { password: PW }, from());
+  assert.equal(s.status, 200); assert.match(s.data.qr, /^data:image\/png/);
+  assert.equal((await two.call('POST', '/api/auth/2fa/on', { code: '000000' }, from())).status, 400);
+  const on = await two.call('POST', '/api/auth/2fa/on', { code: appCode(s.data.secret, -1) }, from());
+  assert.equal(on.status, 200); assert.equal(on.data.codes.length, 8);
+  assert.equal((await two.call('GET', '/api/auth/me')).data.totp, true, 'this device stays signed in');
+  assert.equal((await old.call('GET', '/api/auth/me')).status, 401, 'others are signed out');
+  const login = (c, code) => c.call('POST', '/api/auth/login', { email: 'two@test.local', password: PW, code }, from());
+  const a = client();
+  assert.equal((await login(a)).data.message, 'need_code'); assert.equal((await a.call('GET', '/api/auth/me')).status, 401);
+  assert.equal((await login(a, '123')).data.message, 'bad_code');
+  const code = appCode(s.data.secret);
+  assert.equal((await login(a, code)).status, 200); assert.equal((await login(client(), code)).data.message, 'bad_code', 'a code works once');
+  assert.equal((await login(client(), on.data.codes[0].toLowerCase())).status, 200, 'spare code'); assert.equal((await login(client(), on.data.codes[0])).status, 401, 'once');
+  const id = (await a.call('GET', '/api/auth/me')).data.id, link = await owner.call('POST', `/api/team/admins/${id}/reset`), r = client();
+  assert.deepEqual((await r.call('POST', '/api/auth/reset', { token: link.data.token, password: PW }, from())).data, { ok: true, login: true });
+  assert.equal((await r.call('GET', '/api/auth/me')).status, 401, 'a password link does not skip the code');
+  const team = await owner.call('GET', '/api/team'); assert.equal(team.data.admins.find(x => x.user_id === id).totp, true);
+  assert.doesNotMatch(JSON.stringify(team.data), /secret|hash/i);
+  const mine = (await owner.call('GET', '/api/auth/me')).data.id;
+  assert.equal((await owner.call('POST', `/api/team/admins/${mine}/2fa-off`)).status, 400);
+  assert.equal((await owner.call('POST', `/api/team/admins/${id}/2fa-off`)).status, 200);
+  assert.equal((await login(client())).status, 200, 'password alone again');
+});
+
+test('an account is locked after 10 wrong tries from many addresses, but not for its own browser', async () => {
+  const keep = []; const r0 = await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', ...from().headers }, body: JSON.stringify({ email: 'two@test.local', password: 'two-step-pass-1' }) });
+  assert.equal(r0.status, 200); for (const c of r0.headers.getSetCookie()) keep.push(c.split(';')[0]);
+  assert.ok(keep.some(c => c.startsWith('carrot_device=')));
+  const go = (password, extra = {}) => anon.call('POST', '/api/auth/login', { email: 'two@test.local', password }, { headers: { ...from().headers, ...extra } });
+  for (let i = 0; i < 10; i++) assert.equal((await go('wrong-wrong-' + i)).status, 401);
+  assert.equal((await go('two-step-pass-1')).data.message, 'account_locked', 'even the right password waits');
+  assert.equal((await go('two-step-pass-1', { cookie: keep.join('; ') })).status, 200, 'the known browser still gets in');
+  assert.equal((await go('two-step-pass-1', { cookie: 'carrot_device=x.y' })).data.message, 'account_locked', 'a made-up device cookie does not');
 });

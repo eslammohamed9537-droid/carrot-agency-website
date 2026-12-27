@@ -12,7 +12,8 @@ COPY server/src ./src
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
-RUN apk add --no-cache openssl wget
+# the newest security fixes of the system packages, then only what is needed
+RUN apk upgrade --no-cache && apk add --no-cache openssl wget
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 SITE_DIR=/site MEDIA_DIR=/data/media
 COPY --from=build /app/node_modules ./node_modules

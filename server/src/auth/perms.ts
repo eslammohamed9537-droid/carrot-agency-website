@@ -1,7 +1,7 @@
 import { isObj } from '../common/util';
 
 /* who is signed in, loaded fresh from the database on every request */
-export interface Me { id: string; email: string; role: 'owner' | 'member'; perms: Perms }
+export interface Me { id: string; email: string; role: 'owner' | 'member'; perms: Perms; totp?: boolean }
 export interface Perms {
   design?: boolean; site?: boolean; agencies?: boolean; structure?: boolean; media?: boolean; versions?: boolean;
   sections?: string[]; bookings?: 'none' | 'view' | 'manage'; bookings_delete?: boolean;

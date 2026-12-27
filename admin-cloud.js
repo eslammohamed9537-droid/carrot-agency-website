@@ -30,8 +30,10 @@ async function api(method, path, body) {
   return data;
 }
 const ERRORS = {
+  bad_code: 'الكود غلط أو اتستخدم قبل كده. استنى الكود اللي بعده واكتبه.', account_locked: 'محاولات غلط كتير على الحساب ده. استنى 15 دقيقة وجرّب تاني.',
+  cross_site: 'الطلب ده مش جاي من الداشبورد نفسها. افتحها من عنوان الموقع.', '2fa_on': 'التحقق بخطوتين شغال بالفعل.',
   invalid_credentials: 'الإيميل أو الباسورد غلط.', not_admin: 'الحساب ده مالوش صلاحية على الداشبورد.',
-  weak_password: 'الباسورد لازم يكون 8 حروف على الأقل.', wrong_password: 'الباسورد الحالي غلط.',
+  weak_password: 'الباسورد لازم يكون 10 حروف على الأقل.', wrong_password: 'الباسورد الحالي غلط.',
   invite_invalid: 'لينك الدعوة ده انتهى أو اتستخدم قبل كده. اطلب لينك جديد من صاحب الموقع.',
   reset_invalid: 'لينك الباسورد ده انتهى أو اتستخدم قبل كده. اطلب لينك جديد من صاحب الموقع.',
   already_member: 'الإيميل ده عضو بالفعل. عدّل صلاحياته من القايمة.', last_owner: 'لازم يفضل صاحب موقع واحد على الأقل.',
@@ -40,6 +42,7 @@ const ERRORS = {
 };
 const fail = (e, fallback) => {
   const m = (e && e.message) || '';
+  if (ERRORS[m]) return ERRORS[m];
   if (e && e.status === 429) return 'محاولات كتير ورا بعض. استنى شوية وجرّب تاني.';
   if (e && e.status === 413) return 'الملف أكبر من المسموح على السيرفر.';
   if (/fetch|network|Load failed/i.test(m)) return 'مفيش اتصال بالسيرفر. اتأكد من النت.';
@@ -62,14 +65,18 @@ function loginForm(note) {
      ${note ? `<p class="gnote">${note}</p>` : ''}
      <label>الإيميل<input name="email" type="email" required autocomplete="username" dir="ltr"></label>
      <label>الباسورد<input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
+     <label id="codeL" hidden>الكود من تطبيق التحقق<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" dir="ltr" placeholder="123456"><span class="hint">مش معاك الموبايل؟ اكتب كود من الأكواد الاحتياطية.</span></label>
      <button class="b main" type="submit">دخول</button>
      <button class="b linkish" type="button" id="forgotBtn">نسيت الباسورد</button>
      <p class="gmsg" role="status"></p></form>`);
   const f = g.querySelector('form'), msg = g.querySelector('.gmsg');
   f.onsubmit = async e => {
     e.preventDefault(); msg.textContent = 'بيدخل...';
-    try { await api('POST', '/auth/login', { email: f.email.value.trim(), password: f.password.value }); afterLogin(); }
-    catch (err) { msg.textContent = fail(err, 'الدخول منفعش.'); }
+    try { await api('POST', '/auth/login', { email: f.email.value.trim(), password: f.password.value, code: f.code.value.trim() || undefined }); afterLogin(); }
+    catch (err) {
+      if (err.message === 'need_code') { g.querySelector('#codeL').hidden = false; f.code.required = true; msg.textContent = ''; f.code.focus(); return; }
+      if (err.message === 'bad_code') f.code.select();
+      msg.textContent = fail(err, 'الدخول منفعش.'); }
   };
   g.querySelector('#forgotBtn').onclick = () => {
     msg.textContent = 'اطلب من صاحب الموقع يبعتلك "لينك باسورد جديد" من صفحة الفريق. لو إنت صاحب الموقع، شوف خطوة "نسيت الباسورد" في docs/backend-setup.md.';
@@ -83,15 +90,15 @@ async function joinForm(token) {
   catch (e) { const g = gate(`<p class="gnote">${esc(fail(e, 'اللينك ده مش شغال.'))}</p><button class="b" id="toLogin">صفحة الدخول</button>`); g.querySelector('#toLogin').onclick = () => { history.replaceState(null, '', location.pathname); loginForm(); }; return; }
   const g = gate(`<form class="gform"><p class="gnote">أهلاً! اتبعتتلك دعوة ${info.role === 'owner' ? '<b>كصاحب للموقع</b>' : 'للفريق'} على <b dir="ltr">${esc(info.email)}</b>.<br>${info.exists ? 'عندك حساب بالإيميل ده، فالباسورد اللي هتكتبه هنا هيبقى الجديد.' : 'اختار باسورد عشان تدخل بيه بعد كده.'}</p>
      <input type="email" name="u" autocomplete="username" value="${esc(info.email)}" hidden>
-     <label>باسورد (8 حروف على الأقل)<input name="p1" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
-     <label>الباسورد تاني<input name="p2" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
+     <label>باسورد (10 حروف على الأقل)<input name="p1" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
+     <label>الباسورد تاني<input name="p2" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
      <button class="b main" type="submit">ادخل</button><p class="gmsg" role="status"></p></form>`);
   const f = g.querySelector('form'), msg = g.querySelector('.gmsg');
   f.onsubmit = async e => {
     e.preventDefault();
     if (f.p1.value !== f.p2.value) { msg.textContent = 'الباسوردين مش زي بعض.'; return; }
     msg.textContent = 'لحظة...';
-    try { await api('POST', '/auth/join', { token, password: f.p1.value }); history.replaceState(null, '', location.pathname); toast('أهلاً بيك في الفريق ✓'); afterLogin(); }
+    try { const r = await api('POST', '/auth/join', { token, password: f.p1.value }); history.replaceState(null, '', location.pathname); if (r.login) { loginForm('الباسورد اتحفظ. ادخل بيه وبالكود من التطبيق.'); return; } toast('أهلاً بيك في الفريق ✓'); afterLogin(); }
     catch (err) { msg.textContent = fail(err, 'منفعش.'); }
   };
 }
@@ -103,23 +110,49 @@ async function resetForm(token) {
   catch (e) { const g = gate(`<p class="gnote">${esc(fail(e, 'اللينك ده مش شغال.'))}</p><button class="b" id="toLogin">صفحة الدخول</button>`); g.querySelector('#toLogin').onclick = () => { history.replaceState(null, '', location.pathname); loginForm(); }; return; }
   const g = gate(`<form class="gform"><p class="gnote">باسورد جديد لـ <b dir="ltr">${esc(info.email)}</b></p>
      <input type="email" name="u" autocomplete="username" value="${esc(info.email)}" hidden>
-     <label>الباسورد الجديد (8 حروف على الأقل)<input name="p1" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
-     <label>تاني للتأكيد<input name="p2" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
+     <label>الباسورد الجديد (10 حروف على الأقل)<input name="p1" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
+     <label>تاني للتأكيد<input name="p2" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
      <button class="b main" type="submit">احفظ الباسورد</button><p class="gmsg" role="status"></p></form>`);
   const f = g.querySelector('form'), msg = g.querySelector('.gmsg');
   f.onsubmit = async e => {
     e.preventDefault();
     if (f.p1.value !== f.p2.value) { msg.textContent = 'الباسوردين مش زي بعض.'; return; }
-    try { await api('POST', '/auth/reset', { token, password: f.p1.value }); history.replaceState(null, '', location.pathname); toast('اتغيّر الباسورد ✓'); afterLogin(); }
+    try { const r = await api('POST', '/auth/reset', { token, password: f.p1.value }); history.replaceState(null, '', location.pathname); if (r.login) { loginForm('الباسورد اتغيّر. ادخل بيه وبالكود من التطبيق.'); return; } toast('اتغيّر الباسورد ✓'); afterLogin(); }
     catch (err) { msg.textContent = fail(err, 'منفعش.'); }
   };
 }
+/* two-step login: on with an authenticator app (the first code proves it works), spare codes shown once, off with password + code */
+function twoStepModal() {
+  const m = modal('🔐 التحقق بخطوتين'), b = document.createElement('div'); b.className = 'body'; m.box.appendChild(b);
+  const form = (html, send) => {
+    b.innerHTML = `<form class="gform"><input type="email" name="u" autocomplete="username" value="${esc(me.email)}" hidden>${html}<p class="gmsg" role="status"></p></form>`;
+    const f = b.querySelector('form'), msg = b.querySelector('.gmsg'); f.querySelector('input:not([hidden])').focus();
+    f.onsubmit = async e => { e.preventDefault(); const go = f.querySelector('[type=submit]'); go.disabled = true; msg.textContent = 'لحظة...'; try { await send(f); } catch (err) { go.disabled = false; msg.textContent = fail(err, 'منفعش.'); } };
+  };
+  const PW = '<label>الباسورد بتاعك<input name="pw" type="password" required autocomplete="current-password" dir="ltr"></label>';
+  const CODE = '<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="20" dir="ltr" placeholder="123456">';
+  if (me.totp) return form(`<p class="gnote">✅ شغال على حسابك. عشان تقفله اكتب الباسورد وكود من التطبيق.</p>${PW}<label>الكود${CODE}</label><button class="b danger" type="submit">اقفل التحقق بخطوتين</button>`,
+    async f => { await api('POST', '/auth/2fa/off', { password: f.pw.value, code: f.code.value }); me.totp = false; twoStepMark(); m.close(); toast('التحقق بخطوتين اتقفل'); });
+  form(`<p class="gnote">بعد الباسورد هيتطلب منك كود من موبايلك. يعني لو حد عرف الباسورد برضه مش هيعرف يدخل.<br>نزّل على الموبايل تطبيق <b dir="ltr">Google Authenticator</b> الأول.</p>${PW}<button class="b main" type="submit">ابدأ</button>`, async f => {
+    const s = await api('POST', '/auth/2fa/setup', { password: f.pw.value });
+    form(`<p class="gnote">1. افتح التطبيق ودوس + وصوّر المربع ده.<br>لو إنت على نفس الموبايل: <a href="${esc(s.uri)}">افتحه في التطبيق</a>، أو اكتب المفتاح بإيدك.</p>
+      <img src="${esc(s.qr)}" alt="كود QR للتطبيق" width="240" height="240" style="display:block;margin:0 auto;border-radius:12px"><code dir="ltr" style="display:block;text-align:center;word-break:break-all;user-select:all">${esc(s.secret)}</code>
+      <label>2. اكتب الكود اللي ظهر في التطبيق${CODE}</label><button class="b main" type="submit">فعّل</button>`, async f2 => {
+      const r = await api('POST', '/auth/2fa/on', { code: f2.code.value }); me.totp = true; twoStepMark();
+      b.innerHTML = `<div class="gform"><p class="gnote">✅ اتفعّل. دي <b>أكواد احتياطية</b> لو الموبايل ضاع، كل كود بيشتغل مرة واحدة. احفظها في مكان أمان، مش هتظهر تاني.</p><pre dir="ltr" style="text-align:center;font-size:16px;line-height:1.9;margin:0;user-select:all">${r.codes.map(esc).join('\n')}</pre><button class="b" type="button" data-copy>انسخ الأكواد</button><button class="b main" type="button" data-ok>حفظتها</button></div>`;
+      b.querySelector('[data-copy]').onclick = () => navigator.clipboard.writeText(r.codes.join('\n')).then(() => toast('اتنسخت ✓'), () => toast('انسخها بإيدك', true));
+      b.querySelector('[data-ok]').onclick = () => m.close();
+    });
+  });
+}
+function twoStepMark() { const x = $('twoStep'); if (!x) return; x.textContent = me.totp ? '🔐 محمي' : '🔓 فعّل الحماية'; x.title = me.totp ? 'التحقق بخطوتين شغال' : 'التحقق بخطوتين مقفول: دوس عشان تفعّله'; }
+
 function passwordModal() {
   const m = modal('تغيير الباسورد'); const b = document.createElement('div'); b.className = 'body';
   b.innerHTML = `<form class="gform"><input type="email" name="u" autocomplete="username" value="${esc(me.email)}" hidden>
     <label>الباسورد الحالي<input name="cur" type="password" required autocomplete="current-password" dir="ltr"></label>
-    <label>الباسورد الجديد (8 حروف على الأقل)<input name="p1" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
-    <label>تاني للتأكيد<input name="p2" type="password" minlength="8" required autocomplete="new-password" dir="ltr"></label>
+    <label>الباسورد الجديد (10 حروف على الأقل)<input name="p1" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
+    <label>تاني للتأكيد<input name="p2" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
     <button class="b main" type="submit">احفظ</button><p class="gmsg" role="status"></p>
     <p class="hint" style="margin:0">أي جهاز تاني داخل بحسابك هيخرج.</p></form>`;
   m.box.appendChild(b);
@@ -308,7 +341,8 @@ function cloudChrome() {
   const pw = document.createElement('button'); pw.className = 'b sm'; pw.textContent = 'الباسورد'; pw.onclick = passwordModal;
   const out = document.createElement('button'); out.className = 'b sm'; out.textContent = 'خروج';
   out.onclick = async () => { if (dirty() && !confirm('فيه تعديلات مش محفوظة. تخرج برضه؟')) return; await api('POST', '/auth/logout').catch(() => {}); location.reload(); };
-  who.append(pw, out); $('status').after(who);
+  const ts = document.createElement('button'); ts.className = 'b sm'; ts.id = 'twoStep'; ts.onclick = twoStepModal;
+  who.append(ts, pw, out); $('status').after(who); twoStepMark();
   if (loadRemote.first) toast('الموقع لسه مفيهوش محتوى أونلاين. دوس "حفظ ونشر" عشان ترفع المحتوى الحالي.');
   else if (loadRemote.info) $('statusText').title = 'آخر حفظ: ' + new Date(loadRemote.info.updated_at).toLocaleString('ar-EG') + (loadRemote.info.updated_by_email ? ' · ' + loadRemote.info.updated_by_email : '');
 }
@@ -1015,7 +1049,7 @@ async function drawTeam() {
   const h1 = document.createElement('h3'); h1.className = 'team-h'; h1.textContent = 'الأعضاء (' + admins.length + ')'; e.appendChild(h1);
   admins.forEach(a => {
     const r = document.createElement('div'); r.className = 'member';
-    r.innerHTML = `<span class="av">${esc((a.email[0] || '?').toUpperCase())}</span><div class="mi"><b dir="ltr">${esc(a.email)}${a.user_id === me.id ? ' <small>(إنت)</small>' : ''}</b><span>${esc(permSummary(a.role, a.perms))}</span></div>`;
+    r.innerHTML = `<span class="av">${esc((a.email[0] || '?').toUpperCase())}</span><div class="mi"><b dir="ltr">${esc(a.email)}${a.user_id === me.id ? ' <small>(إنت)</small>' : ''}</b><span>${esc(permSummary(a.role, a.perms))} · ${a.totp ? '🔐 بخطوتين' : '🔓 باسورد بس'}</span></div>`;
     if (a.user_id !== me.id) {
       const ed = document.createElement('button'); ed.className = 'b sm'; ed.textContent = 'الصلاحيات'; ed.onclick = () => editMember(a);
       const pw = document.createElement('button'); pw.className = 'b sm'; pw.textContent = 'لينك باسورد جديد';
@@ -1028,6 +1062,10 @@ async function drawTeam() {
       del.onclick = async () => { if (!confirm('تشيل ' + a.email + ' من الداشبورد؟ هيخرج فوراً، ومش هيقدر يدخل تاني غير لو دعيته من جديد.')) return;
         try { await api('DELETE', '/team/admins/' + a.user_id); toast('اتشال'); drawTeam(); } catch (err) { toast(fail(err, 'منفعش'), true); } };
       r.append(ed, pw, del);
+      if (a.totp) { const t2 = document.createElement('button'); t2.className = 'b sm'; t2.textContent = 'ضاع موبايله';
+        t2.onclick = async () => { if (!confirm('تقفل التحقق بخطوتين عند ' + a.email + '؟ هيخرج من كل الأجهزة، ويدخل بالباسورد بس لحد ما يفعّله تاني.')) return;
+          try { await api('POST', '/team/admins/' + a.user_id + '/2fa-off'); toast('اتقفل عنده'); drawTeam(); } catch (err) { toast(fail(err, 'منفعش'), true); } };
+        del.before(t2); }
     }
     e.appendChild(r);
   });

@@ -19,6 +19,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    security_opt: ["no-new-privileges:true"]
 
   api:
     build:
@@ -37,6 +38,11 @@ services:
       OFFSITE_REMOTE: ${OFFSITE_REMOTE:-}
       # 1 = only visits through Cloudflare (turn on after moving the domain there: docs/backend-setup.md)
       CLOUDFLARE_ONLY: ${CLOUDFLARE_ONLY:-}
+    # the site's process gets no special rights, cannot gain any, and cannot use up the server
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 300
+    mem_limit: 1500m
     volumes:
       - media:/data/media
       # the daily database copies, so the owner can download one from the dashboard
